@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шахматы 10×10</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e7e9ec;
+  }
+  #board {
+    width: min(92vw, 90vh, 600px);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(10, 1fr);
+    border: 8px solid #3a3d44;
+  }
+  .white { background: #ffffff; }
+  .black { background: #111111; }
+</style>
+</head>
+<body>
+
+<div id="board"></div>
+
+<script>
+  const board = document.getElementById('board');
+  for (let row = 0; row < 10; row++) {
+    for (let col = 0; col < 10; col++) {
+      const cell = document.createElement('div');
+      cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
+      board.appendChild(cell);
+    }
+  }
+</script>
+
+</body>
+</html>
