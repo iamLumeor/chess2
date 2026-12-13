@@ -24,7 +24,7 @@
   .white { background: #ffffff; }
   .black { background: #111111; }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
-  #board svg { width: 82%; height: 82%; }
+  #board svg { width: 92%; height: 92%; }
 </style>
 </head>
 <body>
@@ -36,7 +36,7 @@
 
   // рисунок пешки: основной цвет, светлый, блик, контур
   function pawn(main, light, shine, line) {
-    return '<svg viewBox="215 310 770 770">' +
+    return '<svg viewBox="168 236 864 864">' +
       '<g fill="' + main + '" stroke="' + line + '" stroke-width="12">' +
       '<path d="M385 985 Q370 998 370 1020 C370 1050 470 1068 600 1068 C730 1068 829 1050 829 1020 Q829 998 812 985 Z"/>' +
       '<path d="M430 880 C398 903 380 925 380 955 Q380 990 430 992 H770 Q820 990 820 955 C820 925 802 903 770 880 Z"/>' +
@@ -57,12 +57,64 @@
       '</svg>';
   }
 
+  // остальные фигуры: f - заливка, l - контур
+  function draw(box, width, f, l, inside) {
+    return '<svg viewBox="' + box + '" fill="' + f + '" stroke="' + l + '" stroke-width="' + width +
+      '" stroke-linejoin="round" stroke-linecap="round">' + inside + '</svg>';
+  }
+  const path = d => '<path d="' + d + '"/>';
+  const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6"/>';
+
+  const pieces = {
+    // король
+    K: (f, l) => draw('0 0 100 100', 4, f, l,
+      path('M50 3 V21 M42 10 H58') +
+      path('M48 66 L20 70 C2 52 3 30 22 28 C37 27 50 44 48 66 Z') +
+      path('M52 66 L80 70 C98 52 97 30 78 28 C63 27 50 44 52 66 Z') +
+      path('M50 55 C44 43 39 35 39 30 C39 17 61 17 61 30 C61 35 56 43 50 55 Z') +
+      path('M19 69 Q50 61 81 69 L79 93 Q50 99 21 93 Z') +
+      path('M20 78 Q50 72 80 78 M21 86 Q50 81 79 86')),
+    // ферзь
+    Q: (f, l) => draw('0 0 100 100', 3.8, f, l,
+      path('M24 68 L11 34 L15 32 L32 55 L29 22 L34 21 L43 54 L47.5 17 H52.5 L57 54 L66 21 L71 22 L68 55 L85 32 L89 34 L76 68 Z') +
+      path('M24 68 Q30 75 26 80 Q32 86 23 93 Q50 100 77 93 Q68 86 74 80 Q70 75 76 68 Q50 61 24 68 Z') +
+      path('M27 80 Q50 75 73 80 M28 87 Q50 83 72 87') +
+      dot(11, 29) + dot(30, 18) + dot(50, 13) + dot(70, 18) + dot(89, 29)),
+    // ладья
+    R: (f, l) => draw('0 0 100 100', 4, f, l,
+      path('M24 34 V16 H34 V23 H44 V16 H56 V23 H66 V16 H76 V34 Z') +
+      path('M24 34 H76 L66 44 H34 Z') +
+      path('M34 44 H66 V74 H34 Z') +
+      path('M34 74 H66 L76 85 H24 Z') +
+      path('M18 96 V89 H24 V85 H76 V89 H82 V96 Z')),
+    // слон
+    B: (f, l) => draw('215 291 767 767', 28, f, l,
+      path('M383 1018 V990 C383 945 420 925 450 925 H748 C785 925 813 950 813 990 V1018 Z') +
+      path('M437 925 V890 C480 865 525 815 535 752 H662 C672 815 715 865 762 890 V925 Z') +
+      path('M505 752 C475 752 478 710 500 700 L525 675 H672 L697 700 C720 712 722 752 692 752 Z') +
+      path('M525 675 C480 650 458 615 460 570 C462 505 510 460 565 432 L550 420 V398 L585 368 Q598 358 612 368 L645 398 V420 L635 435 C690 465 737 515 737 575 C737 620 715 650 672 675 Z') +
+      path('M632 437 C610 465 592 495 582 520')),
+    // конь
+    N: (f, l) => draw('233 249 772 772', 28, f, l,
+      path('M436 982 V968 C440 925 475 898 515 897 V860 H778 V897 C820 900 855 925 858 968 V982 Z') +
+      path('M500 858 C485 855 490 830 495 815 C515 750 590 680 625 625 C600 640 580 640 545 642 C520 650 505 690 475 700 C440 715 405 690 385 650 C375 625 380 610 395 590 L450 515 C455 470 470 440 505 420 L482 380 V335 Q488 320 502 332 L562 385 L580 355 Q590 342 600 355 L628 395 C740 400 848 540 848 690 C848 760 835 810 815 840 C800 860 780 858 770 858 Z') +
+      path('M638 520 C645 560 640 595 625 625') +
+      '<ellipse cx="512" cy="495" rx="13" ry="22" transform="rotate(40 512 495)" fill="' + l + '" stroke="none"/>' +
+      '<circle cx="418" cy="630" r="13" fill="' + l + '" stroke="none"/>')
+  };
+
+  // крайний ряд слева направо ('' - пустая клетка)
+  const backRow = ['R', '', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
+
   for (let row = 0; row < 10; row++) {
     for (let col = 0; col < 10; col++) {
       const cell = document.createElement('div');
       cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
-      if (row === 1) cell.innerHTML = pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a'); // чёрные
-      if (row === 8) cell.innerHTML = pawn('#d9d9d9', '#efefef', '#ffffff', '#555555'); // белые
+      const name = backRow[col];
+      if (row === 0 && name) cell.innerHTML = pieces[name]('#1f1f1f', '#8a8a8a'); // чёрные фигуры
+      if (row === 9 && name) cell.innerHTML = pieces[name]('#f7f1e5', '#1a1a1a'); // белые фигуры
+      if (row === 1) cell.innerHTML = pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a'); // чёрные пешки
+      if (row === 8) cell.innerHTML = pawn('#d9d9d9', '#efefef', '#ffffff', '#555555'); // белые пешки
       board.appendChild(cell);
     }
   }
