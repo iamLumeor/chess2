@@ -24,7 +24,7 @@
   .white { background: #ffffff; }
   .black { background: #111111; }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
-  #board svg { width: 85%; height: 85%; }
+  #board svg { width: 82%; height: 82%; }
 </style>
 </head>
 <body>
@@ -34,12 +34,26 @@
 <script>
   const board = document.getElementById('board');
 
-  // рисунок пешки
-  function pawn(fill, line) {
-    return '<svg viewBox="0 0 40 40" fill="' + fill + '" stroke="' + line + '" stroke-width="2" stroke-linejoin="round">' +
-      '<path d="M16 17 H24 L28 31 H12 Z"/>' +
-      '<circle cx="20" cy="12" r="6.5"/>' +
-      '<rect x="9" y="30" width="22" height="6" rx="2"/>' +
+  // рисунок пешки: основной цвет, светлый, блик, контур
+  function pawn(main, light, shine, line) {
+    return '<svg viewBox="215 310 770 770">' +
+      '<g fill="' + main + '" stroke="' + line + '" stroke-width="12">' +
+      '<path d="M385 985 Q370 998 370 1020 C370 1050 470 1068 600 1068 C730 1068 829 1050 829 1020 Q829 998 812 985 Z"/>' +
+      '<path d="M430 880 C398 903 380 925 380 955 Q380 990 430 992 H770 Q820 990 820 955 C820 925 802 903 770 880 Z"/>' +
+      '<path d="M443 832 Q600 815 757 832 L770 885 Q600 900 430 885 Z"/>' +
+      '<path d="M525 630 H675 C675 730 700 795 757 835 Q600 860 443 835 C500 795 525 730 525 630 Z"/>' +
+      '<rect x="460" y="570" width="280" height="68" rx="34"/>' +
+      '<ellipse cx="599" cy="450" rx="137" ry="130"/>' +
+      '</g>' +
+      '<g fill="' + light + '">' +
+      '<ellipse cx="610" cy="430" rx="108" ry="95"/>' +
+      '<rect x="494" y="582" width="222" height="40" rx="20"/>' +
+      '<path d="M582 662 H668 C672 730 690 790 728 830 H540 C570 780 575 720 582 662 Z"/>' +
+      '<ellipse cx="598" cy="841" rx="135" ry="13"/>' +
+      '<path d="M432 960 C432 915 480 890 540 888 H690 C750 892 785 925 785 962 Q610 985 432 960 Z"/>' +
+      '<ellipse cx="600" cy="1010" rx="200" ry="13"/>' +
+      '</g>' +
+      '<ellipse cx="645" cy="393" rx="37" ry="32" transform="rotate(35 645 393)" fill="' + shine + '"/>' +
       '</svg>';
   }
 
@@ -47,8 +61,8 @@
     for (let col = 0; col < 10; col++) {
       const cell = document.createElement('div');
       cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
-      if (row === 1) cell.innerHTML = pawn('#222222', '#bbbbbb'); // чёрные пешки
-      if (row === 8) cell.innerHTML = pawn('#f4f4f4', '#333333'); // белые пешки
+      if (row === 1) cell.innerHTML = pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a'); // чёрные
+      if (row === 8) cell.innerHTML = pawn('#d9d9d9', '#efefef', '#ffffff', '#555555'); // белые
       board.appendChild(cell);
     }
   }
