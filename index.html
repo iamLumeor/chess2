@@ -23,6 +23,8 @@
   }
   .white { background: #ffffff; }
   .black { background: #111111; }
+  #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+  #board svg { width: 85%; height: 85%; }
 </style>
 </head>
 <body>
@@ -31,10 +33,22 @@
 
 <script>
   const board = document.getElementById('board');
+
+  // рисунок пешки
+  function pawn(fill, line) {
+    return '<svg viewBox="0 0 40 40" fill="' + fill + '" stroke="' + line + '" stroke-width="2" stroke-linejoin="round">' +
+      '<path d="M16 17 H24 L28 31 H12 Z"/>' +
+      '<circle cx="20" cy="12" r="6.5"/>' +
+      '<rect x="9" y="30" width="22" height="6" rx="2"/>' +
+      '</svg>';
+  }
+
   for (let row = 0; row < 10; row++) {
     for (let col = 0; col < 10; col++) {
       const cell = document.createElement('div');
       cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
+      if (row === 1) cell.innerHTML = pawn('#222222', '#bbbbbb'); // чёрные пешки
+      if (row === 8) cell.innerHTML = pawn('#f4f4f4', '#333333'); // белые пешки
       board.appendChild(cell);
     }
   }
