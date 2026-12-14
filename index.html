@@ -11,10 +11,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    font-family: sans-serif;
+    color: #1a1a1a;
     background: #e7e9ec;
   }
   #board {
-    width: min(92vw, 90vh, 600px);
+    width: min(92vw, 78vh, 600px);
     aspect-ratio: 1;
     display: grid;
     grid-template-columns: repeat(10, 1fr);
@@ -25,11 +29,19 @@
   .black { background: #111111; }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
   #board svg { width: 92%; height: 92%; }
+  #board div { position: relative; }
+  #board div.selected { background: #9bbf5c; }
+  #board div.move::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #6fa32e; }
+  #board div.capture { box-shadow: inset 0 0 0 4px #e0393e; }
+  #turn { font-size: 20px; font-weight: bold; }
+  button { font-size: 16px; padding: 10px 22px; }
 </style>
 </head>
 <body>
 
+<div id="turn"></div>
 <div id="board"></div>
+<button id="restart">Новая игра</button>
 
 <script>
   const board = document.getElementById('board');
@@ -95,11 +107,12 @@
       path('M19 69 Q50 61 81 69 L79 93 Q50 99 21 93 Z') +
       path('M20 78 Q50 72 80 78 M21 86 Q50 81 79 86')),
     // ферзь
-    Q: (f, l) => draw('0 0 100 100', 3.8, f, l,
-      path('M24 68 L11 34 L15 32 L32 55 L29 22 L34 21 L43 54 L47.5 17 H52.5 L57 54 L66 21 L71 22 L68 55 L85 32 L89 34 L76 68 Z') +
-      path('M24 68 Q30 75 26 80 Q32 86 23 93 Q50 100 77 93 Q68 86 74 80 Q70 75 76 68 Q50 61 24 68 Z') +
-      path('M27 80 Q50 75 73 80 M28 87 Q50 83 72 87') +
-      dot(11, 29) + dot(30, 18) + dot(50, 13) + dot(70, 18) + dot(89, 29)),
+    Q: (f, l) => draw('0 0 100 100', 3, f, l,
+      path('M23 60 L11 27 L30 49 L30 19 L41 47 L50 16 L59 47 L70 19 L70 49 L89 27 L77 60 Z') +
+      path('M23 60 Q50 51 77 60 Q76 66 71 70 Q70 75 75 80 Q73 84 77 89 Q50 101 23 89 Q27 84 25 80 Q30 75 29 70 Q24 66 23 60 Z') +
+      path('M29 70 Q50 63 71 70 M25 80 Q50 72 75 80') +
+      path('M32 89 Q50 83 68 89 Q50 94 32 89 Z') +
+      dot(10, 23) + dot(30, 14) + dot(50, 11) + dot(70, 14) + dot(90, 23)),
     // ладья
     R: (f, l) => draw('0 0 100 100', 4, f, l,
       path('M24 34 V16 H34 V23 H44 V16 H56 V23 H66 V16 H76 V34 Z') +
@@ -136,22 +149,139 @@
   const blackRow = ['R', '', 'N', 'B', 'Q', 'K', 'B', 'N', 'W', 'R'];
   const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
 
-  for (let row = 0; row < 10; row++) {
-    for (let col = 0; col < 10; col++) {
-      const cell = document.createElement('div');
-      cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
-      const black = blackRow[col];
-      const white = whiteRow[col];
-      if (row === 0 && black) cell.innerHTML = pieces[black]('#1f1f1f', '#8a8a8a'); // чёрные фигуры
-      if (row === 9 && white) cell.innerHTML = pieces[white]('#f7f1e5', '#1a1a1a'); // белые фигуры
-      if (row === 1) cell.innerHTML = pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a'); // чёрные пешки
-      if (row === 8) cell.innerHTML = pawn('#d9d9d9', '#efefef', '#ffffff', '#555555'); // белые пешки
-      // перед королём стоит королевская пешка
-      if (row === 1 && black === 'K') cell.innerHTML = royalPawn('#1f1f1f', '#8a8a8a', '#333333');
-      if (row === 8 && white === 'K') cell.innerHTML = royalPawn('#ffffff', '#222222', '#e6e6e6');
-      board.appendChild(cell);
+  // ---------- игра ----------
+  // P - пешка, S - королевская пешка; w - белые, b - чёрные
+  let field;      // что стоит на каждой клетке
+  let turn;       // чей ход
+  let selected;   // выбранная пешка
+  let passing;    // взятие на проходе
+
+  function newGame() {
+    field = [];
+    for (let row = 0; row < 10; row++) {
+      field.push(Array(10).fill(null));
     }
+    for (let col = 0; col < 10; col++) {
+      if (blackRow[col]) field[0][col] = { type: blackRow[col], color: 'b' };
+      if (whiteRow[col]) field[9][col] = { type: whiteRow[col], color: 'w' };
+      // перед королём стоит королевская пешка
+      field[1][col] = { type: blackRow[col] === 'K' ? 'S' : 'P', color: 'b' };
+      field[8][col] = { type: whiteRow[col] === 'K' ? 'S' : 'P', color: 'w' };
+    }
+    turn = 'w';
+    selected = null;
+    passing = null;
+    show();
   }
+
+  const inside = (row, col) => row >= 0 && row < 10 && col >= 0 && col < 10;
+
+  // все ходы пешки с клетки row, col
+  function movesFrom(row, col) {
+    const piece = field[row][col];
+    if (!piece || (piece.type !== 'P' && piece.type !== 'S')) return [];
+    const forward = piece.color === 'w' ? -1 : 1;
+    const moves = [];
+
+    // прямо: вперёд, а королевская ещё и назад
+    const directions = piece.type === 'S' ? [forward, -forward] : [forward];
+    for (const d of directions) {
+      const used = d === forward ? piece.wentForward : piece.wentBack;
+      if (!inside(row + d, col) || field[row + d][col]) continue;
+      moves.push({ row: row + d, col: col });
+      // первый раз в эту сторону можно на две клетки
+      if (!used && inside(row + 2 * d, col) && !field[row + 2 * d][col]) {
+        moves.push({ row: row + 2 * d, col: col, double: d === forward });
+      }
+    }
+
+    // бьёт по диагонали вперёд
+    for (const side of [-1, 1]) {
+      const r = row + forward, c = col + side;
+      if (!inside(r, c)) continue;
+      const target = field[r][c];
+      if (target && target.color !== piece.color && target.type !== 'K') {
+        moves.push({ row: r, col: c, capture: true });
+      } else if (!target && passing && passing.row === r && passing.col === c) {
+        moves.push({ row: r, col: c, capture: true, enPassant: true });
+      }
+    }
+    return moves;
+  }
+
+  function makeMove(from, move) {
+    const piece = field[from.row][from.col];
+    const forward = piece.color === 'w' ? -1 : 1;
+
+    if (move.enPassant) field[passing.pawnRow][move.col] = null;
+    passing = move.double
+      ? { row: from.row + forward, col: from.col, pawnRow: move.row }
+      : null;
+
+    if (move.col === from.col && (move.row - from.row) * forward < 0) piece.wentBack = true;
+    else piece.wentForward = true;
+
+    field[move.row][move.col] = piece;
+    field[from.row][from.col] = null;
+
+    // дошла до конца - превращается в ферзя
+    if (move.row === (piece.color === 'w' ? 0 : 9)) piece.type = 'Q';
+
+    turn = turn === 'w' ? 'b' : 'w';
+  }
+
+  function tap(row, col) {
+    const move = selected && movesFrom(selected.row, selected.col)
+      .find(m => m.row === row && m.col === col);
+    if (move) {
+      makeMove(selected, move);
+      selected = null;
+    } else {
+      const piece = field[row][col];
+      const mine = piece && piece.color === turn && (piece.type === 'P' || piece.type === 'S');
+      selected = mine ? { row: row, col: col } : null;
+    }
+    show();
+  }
+
+  function picture(piece) {
+    const white = piece.color === 'w';
+    if (piece.type === 'P') {
+      return white ? pawn('#d9d9d9', '#efefef', '#ffffff', '#555555')
+                   : pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a');
+    }
+    if (piece.type === 'S') {
+      return white ? royalPawn('#ffffff', '#222222', '#e6e6e6')
+                   : royalPawn('#1f1f1f', '#8a8a8a', '#333333');
+    }
+    return white ? pieces[piece.type]('#f7f1e5', '#1a1a1a')
+                 : pieces[piece.type]('#1f1f1f', '#8a8a8a');
+  }
+
+  // нарисовать доску заново
+  function show() {
+    const moves = selected ? movesFrom(selected.row, selected.col) : [];
+    board.innerHTML = '';
+    for (let row = 0; row < 10; row++) {
+      for (let col = 0; col < 10; col++) {
+        const cell = document.createElement('div');
+        cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
+        if (field[row][col]) cell.innerHTML = picture(field[row][col]);
+        if (selected && selected.row === row && selected.col === col) cell.classList.add('selected');
+        const move = moves.find(m => m.row === row && m.col === col);
+        if (move) cell.classList.add(move.capture ? 'capture' : 'move');
+        cell.onclick = () => tap(row, col);
+        board.appendChild(cell);
+      }
+    }
+    const canMove = field.some((line, row) => line.some((p, col) =>
+      p && p.color === turn && movesFrom(row, col).length > 0));
+    document.getElementById('turn').textContent =
+      (turn === 'w' ? 'Ход белых' : 'Ход чёрных') + (canMove ? '' : ' (пешкам некуда ходить)');
+  }
+
+  document.getElementById('restart').onclick = newGame;
+  newGame();
 </script>
 
 </body>
