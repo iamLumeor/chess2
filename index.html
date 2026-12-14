@@ -23,10 +23,10 @@
     display: grid;
     grid-template-columns: repeat(10, 1fr);
     grid-template-rows: repeat(10, 1fr);
-    border: 8px solid #3a3d44;
+    border: 8px solid #4a2e1b;
   }
-  .white { background: #ffffff; }
-  .black { background: #111111; }
+  .white { background: #e8cfa6; }
+  .black { background: #8b5a36; }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
   #board svg { width: 92%; height: 92%; }
   #board div { position: relative; }
@@ -46,29 +46,6 @@
 <script>
   const board = document.getElementById('board');
 
-  // рисунок пешки: основной цвет, светлый, блик, контур
-  function pawn(main, light, shine, line) {
-    return '<svg viewBox="168 236 864 864">' +
-      '<g fill="' + main + '" stroke="' + line + '" stroke-width="12">' +
-      '<path d="M385 985 Q370 998 370 1020 C370 1050 470 1068 600 1068 C730 1068 829 1050 829 1020 Q829 998 812 985 Z"/>' +
-      '<path d="M430 880 C398 903 380 925 380 955 Q380 990 430 992 H770 Q820 990 820 955 C820 925 802 903 770 880 Z"/>' +
-      '<path d="M443 832 Q600 815 757 832 L770 885 Q600 900 430 885 Z"/>' +
-      '<path d="M525 630 H675 C675 730 700 795 757 835 Q600 860 443 835 C500 795 525 730 525 630 Z"/>' +
-      '<rect x="460" y="570" width="280" height="68" rx="34"/>' +
-      '<ellipse cx="599" cy="450" rx="137" ry="130"/>' +
-      '</g>' +
-      '<g fill="' + light + '">' +
-      '<ellipse cx="610" cy="430" rx="108" ry="95"/>' +
-      '<rect x="494" y="582" width="222" height="40" rx="20"/>' +
-      '<path d="M582 662 H668 C672 730 690 790 728 830 H540 C570 780 575 720 582 662 Z"/>' +
-      '<ellipse cx="598" cy="841" rx="135" ry="13"/>' +
-      '<path d="M432 960 C432 915 480 890 540 888 H690 C750 892 785 925 785 962 Q610 985 432 960 Z"/>' +
-      '<ellipse cx="600" cy="1010" rx="200" ry="13"/>' +
-      '</g>' +
-      '<ellipse cx="645" cy="393" rx="37" ry="32" transform="rotate(35 645 393)" fill="' + shine + '"/>' +
-      '</svg>';
-  }
-
   // остальные фигуры: f - заливка, l - контур
   function draw(box, width, f, l, inside) {
     return '<svg viewBox="' + box + '" fill="' + f + '" stroke="' + l + '" stroke-width="' + width +
@@ -77,9 +54,21 @@
   const path = d => '<path d="' + d + '"/>';
   const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6"/>';
 
-  // королевская пешка: f - заливка, l - контур, t - тень
-  function royalPawn(f, l, t) {
+  // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская)
+  function pawn(f, l, t, crown) {
     const shade = d => '<path d="' + d + '" fill="' + t + '" stroke="none"/>';
+    const collar =
+      path('M465 517 H558 L595 541 C610 553 608 580 585 580 H438 C415 580 413 553 428 541 Z') +
+      shade('M545 528 H556 L588 547 C598 556 596 568 584 569 H555 C562 550 558 537 545 528 Z');
+    // голова с короной
+    const crownHead =
+      path('M433 405 C442 376 473 356 511 356 C549 356 580 376 590 405 L598 448 C598 480 582 505 558 517 H465 C441 505 425 480 425 448 Z') +
+      shade('M560 455 H587 C585 485 570 503 553 507 H510 C540 500 560 485 560 455 Z') +
+      path('M415 448 V385 L446 418 H489 L512 383 L535 418 H578 L609 385 V448 Z');
+    // круглая голова обычной пешки
+    const roundHead =
+      '<circle cx="511" cy="437" r="86"/>' +
+      shade('M560 385 C595 425 585 490 535 510 C572 475 582 430 560 385 Z');
     return draw('257 307 509 509', 20, f, l,
       // низ
       path('M343 790 V770 C345 744 367 720 397 718 H626 C656 720 678 744 680 770 V790 Z') +
@@ -87,14 +76,8 @@
       // ножка
       path('M455 582 H568 C570 625 595 655 632 678 C646 688 646 703 638 718 H385 C377 703 377 688 391 678 C428 655 453 625 455 582 Z') +
       shade('M527 592 H557 C562 635 590 665 632 690 L630 707 H575 C568 665 527 655 527 592 Z') +
-      // воротник
-      path('M465 517 H558 L595 541 C610 553 608 580 585 580 H438 C415 580 413 553 428 541 Z') +
-      shade('M545 528 H556 L588 547 C598 556 596 568 584 569 H555 C562 550 558 537 545 528 Z') +
-      // голова
-      path('M433 405 C442 376 473 356 511 356 C549 356 580 376 590 405 L598 448 C598 480 582 505 558 517 H465 C441 505 425 480 425 448 Z') +
-      shade('M560 455 H587 C585 485 570 503 553 507 H510 C540 500 560 485 560 455 Z') +
-      // корона
-      path('M415 448 V385 L446 418 H489 L512 383 L535 418 H578 L609 385 V448 Z'));
+      // воротник и голова
+      (crown ? collar + crownHead : roundHead + collar));
   }
 
   const pieces = {
@@ -244,18 +227,16 @@
     show();
   }
 
+  // цвета фигур: обводка у всех одна
+  const LINE = '#111111';
+  const WHITE = { fill: '#f7f1e5', shade: '#e6dcc8' };
+  const BLACK = { fill: '#4a4a4a', shade: '#383838' };
+
   function picture(piece) {
-    const white = piece.color === 'w';
-    if (piece.type === 'P') {
-      return white ? pawn('#d9d9d9', '#efefef', '#ffffff', '#555555')
-                   : pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a');
-    }
-    if (piece.type === 'S') {
-      return white ? royalPawn('#ffffff', '#222222', '#e6e6e6')
-                   : royalPawn('#1f1f1f', '#8a8a8a', '#333333');
-    }
-    return white ? pieces[piece.type]('#f7f1e5', '#1a1a1a')
-                 : pieces[piece.type]('#1f1f1f', '#8a8a8a');
+    const color = piece.color === 'w' ? WHITE : BLACK;
+    if (piece.type === 'P') return pawn(color.fill, LINE, color.shade, false);
+    if (piece.type === 'S') return pawn(color.fill, LINE, color.shade, true);
+    return pieces[piece.type](color.fill, LINE);
   }
 
   // нарисовать доску заново
