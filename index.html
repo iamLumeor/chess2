@@ -82,7 +82,7 @@
       path('M433 405 C442 376 473 356 511 356 C549 356 580 376 590 405 L598 448 C598 480 582 505 558 517 H465 C441 505 425 480 425 448 Z') +
       shade('M560 455 H587 C585 485 570 503 553 507 H510 C540 500 560 485 560 455 Z') +
       // корона
-      path('M415 446 V396 L446 418 H493 L512 395 L531 418 H577 L609 396 V446 Z'));
+      path('M415 448 V385 L446 418 H489 L512 383 L535 418 H578 L609 385 V448 Z'));
   }
 
   const pieces = {
@@ -120,24 +120,35 @@
       path('M500 858 C485 855 490 830 495 815 C515 750 590 680 625 625 C600 640 580 640 545 642 C520 650 505 690 475 700 C440 715 405 690 385 650 C375 625 380 610 395 590 L450 515 C455 470 470 440 505 420 L482 380 V335 Q488 320 502 332 L562 385 L580 355 Q590 342 600 355 L628 395 C740 400 848 540 848 690 C848 760 835 810 815 840 C800 860 780 858 770 858 Z') +
       path('M638 520 C645 560 640 595 625 625') +
       '<ellipse cx="512" cy="495" rx="13" ry="22" transform="rotate(40 512 495)" fill="' + l + '" stroke="none"/>' +
-      '<circle cx="418" cy="630" r="13" fill="' + l + '" stroke="none"/>')
+      '<circle cx="418" cy="630" r="13" fill="' + l + '" stroke="none"/>'),
+    // новая фигура
+    W: (f, l) => draw('110 220 805 805', 28, f, l,
+      path('M427 495 C445 530 445 580 428 630 H594 C578 580 578 530 598 495 Z') +
+      path('M440 665 H584 V730 C588 785 602 830 626 866 H398 C422 830 440 785 440 730 Z') +
+      '<rect x="395" y="622" width="234" height="50" rx="25"/>' +
+      path('M343 926 V900 C343 880 360 866 382 866 H642 C664 866 681 880 681 900 V926 Z') +
+      path('M323 982 V926 H701 V982 Z') +
+      '<circle cx="512" cy="346" r="49"/>' +
+      '<path d="M303 265 L512 405 L721 265 L682 416 L512 565 L342 416 Z" stroke-linejoin="miter"/>')
   };
 
-  // крайний ряд слева направо ('' - пустая клетка)
-  const backRow = ['R', '', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
+  // крайние ряды слева направо ('' - пустая клетка, W - новая фигура)
+  const blackRow = ['R', '', 'N', 'B', 'Q', 'K', 'B', 'N', 'W', 'R'];
+  const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
 
   for (let row = 0; row < 10; row++) {
     for (let col = 0; col < 10; col++) {
       const cell = document.createElement('div');
       cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
-      const name = backRow[col];
-      if (row === 0 && name) cell.innerHTML = pieces[name]('#1f1f1f', '#8a8a8a'); // чёрные фигуры
-      if (row === 9 && name) cell.innerHTML = pieces[name]('#f7f1e5', '#1a1a1a'); // белые фигуры
+      const black = blackRow[col];
+      const white = whiteRow[col];
+      if (row === 0 && black) cell.innerHTML = pieces[black]('#1f1f1f', '#8a8a8a'); // чёрные фигуры
+      if (row === 9 && white) cell.innerHTML = pieces[white]('#f7f1e5', '#1a1a1a'); // белые фигуры
       if (row === 1) cell.innerHTML = pawn('#1f1f1f', '#2c2c2c', '#555555', '#8a8a8a'); // чёрные пешки
       if (row === 8) cell.innerHTML = pawn('#d9d9d9', '#efefef', '#ffffff', '#555555'); // белые пешки
       // перед королём стоит королевская пешка
-      if (row === 1 && name === 'K') cell.innerHTML = royalPawn('#1f1f1f', '#8a8a8a', '#333333');
-      if (row === 8 && name === 'K') cell.innerHTML = royalPawn('#ffffff', '#222222', '#e6e6e6');
+      if (row === 1 && black === 'K') cell.innerHTML = royalPawn('#1f1f1f', '#8a8a8a', '#333333');
+      if (row === 8 && white === 'K') cell.innerHTML = royalPawn('#ffffff', '#222222', '#e6e6e6');
       board.appendChild(cell);
     }
   }
