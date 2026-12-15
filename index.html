@@ -44,6 +44,8 @@
   #board div.selected { background: #9bbf5c; }
   #board div.move::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #6fa32e; }
   #board div.capture { box-shadow: inset 0 0 0 4px #e0393e; }
+  #board div.check { box-shadow: inset 0 0 0 4px #e0393e; }
+  #board svg.flag { position: absolute; top: 3%; right: 3%; width: 34%; height: 34%; }
   #turn { font-size: 20px; font-weight: bold; }
   button { font-size: 16px; padding: 10px 22px; }
 </style>
@@ -255,6 +257,79 @@
     return moves;
   }
 
+  // клетки, которые фигура атакует (нужно для шаха)
+  function attacksFrom(row, col) {
+    const piece = field[row][col];
+    const squares = [];
+    if (piece.type === 'P' || piece.type === 'S') {
+      const forward = piece.color === 'w' ? -1 : 1;
+      for (const side of [-1, 1]) squares.push([row + forward, col + side]);
+      return squares;
+    }
+    let directions = [];
+    let far = true;
+    if (piece.type === 'R') directions = STRAIGHT;
+    if (piece.type === 'B') directions = DIAGONAL;
+    if (piece.type === 'Q') directions = STRAIGHT.concat(DIAGONAL);
+    if (piece.type === 'K') { directions = STRAIGHT.concat(DIAGONAL); far = false; }
+    if (piece.type === 'N') { directions = KNIGHT; far = false; }
+    for (const [dr, dc] of directions) {
+      let r = row + dr, c = col + dc;
+      while (inside(r, c)) {
+        squares.push([r, c]);
+        if (!far || field[r][c]) break;
+        r += dr; c += dc;
+      }
+    }
+    return squares;
+  }
+
+  // бьёт ли кто-то из цвета by клетку row, col
+  function isAttacked(row, col, by) {
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const p = field[r][c];
+        if (p && p.color === by && attacksFrom(r, c).some(s => s[0] === row && s[1] === col)) return true;
+      }
+    }
+    return false;
+  }
+
+  function findKing(color) {
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const p = field[r][c];
+        if (p && p.type === 'K' && p.color === color) return { row: r, col: c };
+      }
+    }
+    return null;
+  }
+
+  function inCheck(color) {
+    const king = findKing(color);
+    return !!king && isAttacked(king.row, king.col, color === 'w' ? 'b' : 'w');
+  }
+
+  // ходы, после которых свой король не под шахом
+  function legalMoves(row, col) {
+    const piece = field[row][col];
+    return movesFrom(row, col).filter(move => {
+      const saved = field[move.row][move.col];
+      let taken = null;
+      field[move.row][move.col] = piece;
+      field[row][col] = null;
+      if (move.enPassant) {
+        taken = field[passing.pawnRow][move.col];
+        field[passing.pawnRow][move.col] = null;
+      }
+      const bad = inCheck(piece.color);
+      field[row][col] = piece;
+      field[move.row][move.col] = saved;
+      if (move.enPassant) field[passing.pawnRow][move.col] = taken;
+      return !bad;
+    });
+  }
+
   function makeMove(from, move) {
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
@@ -278,7 +353,7 @@
   }
 
   function tap(row, col) {
-    const move = selected && movesFrom(selected.row, selected.col)
+    const move = selected && legalMoves(selected.row, selected.col)
       .find(m => m.row === row && m.col === col);
     if (move) {
       makeMove(selected, move);
@@ -303,9 +378,25 @@
     return pieces[piece.type](color.fill, LINE);
   }
 
+  // белый флаг в красном кружке (мат)
+  const FLAG = '<svg class="flag" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#d92b2b"/>' +
+    '<path d="M8 5 V19" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M8 6 H17 L14 9.5 L17 13 H8 Z" fill="#fff"/></svg>';
+
   // нарисовать доску заново
   function show() {
-    const moves = selected ? movesFrom(selected.row, selected.col) : [];
+    const moves = selected ? legalMoves(selected.row, selected.col) : [];
+    // шах и мат для того, чей сейчас ход
+    let anyMove = false;
+    for (let r = 0; r < 10 && !anyMove; r++) {
+      for (let c = 0; c < 10 && !anyMove; c++) {
+        const p = field[r][c];
+        if (p && p.color === turn && legalMoves(r, c).length > 0) anyMove = true;
+      }
+    }
+    const check = inCheck(turn);
+    const mate = check && !anyMove;
+    const king = findKing(turn);
     board.innerHTML = '';
     for (let row = 0; row < 10; row++) {
       for (let col = 0; col < 10; col++) {
@@ -313,16 +404,21 @@
         cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
         if (field[row][col]) cell.innerHTML = picture(field[row][col]);
         if (selected && selected.row === row && selected.col === col) cell.classList.add('selected');
+        if (check && king.row === row && king.col === col) {
+          cell.classList.add('check');
+          if (mate) cell.innerHTML += FLAG;
+        }
         const move = moves.find(m => m.row === row && m.col === col);
         if (move) cell.classList.add(move.capture ? 'capture' : 'move');
         cell.onclick = () => tap(row, col);
         board.appendChild(cell);
       }
     }
-    const canMove = field.some((line, row) => line.some((p, col) =>
-      p && p.color === turn && movesFrom(row, col).length > 0));
-    document.getElementById('turn').textContent =
-      (turn === 'w' ? 'Ход белых' : 'Ход чёрных') + (canMove ? '' : ' (нет доступных ходов)');
+    let text = turn === 'w' ? 'Ход белых' : 'Ход чёрных';
+    if (mate) text = 'Мат! Победили ' + (turn === 'w' ? 'чёрные' : 'белые');
+    else if (!anyMove) text = 'Пат: ничья';
+    else if (check) text += ' (шах!)';
+    document.getElementById('turn').textContent = text;
   }
 
   document.getElementById('restart').onclick = newGame;
