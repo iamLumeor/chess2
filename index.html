@@ -18,13 +18,24 @@
     background: #e7e9ec;
   }
   #board {
-    width: min(92vw, 78vh, 600px);
+    width: min(96vw - 44px, 72vh, 600px);
     aspect-ratio: 1;
     display: grid;
     grid-template-columns: repeat(10, 1fr);
     grid-template-rows: repeat(10, 1fr);
-    border: 8px solid #4a2e1b;
   }
+  /* рамка с буквами и цифрами */
+  #frame {
+    display: grid;
+    grid-template-columns: 22px auto 22px;
+    grid-template-rows: 22px auto 22px;
+    background: #4a2e1b;
+    color: #f0d9b5;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  .files { display: grid; grid-template-columns: repeat(10, 1fr); place-items: center; }
+  .ranks { display: grid; grid-template-rows: repeat(10, 1fr); place-items: center; }
   .white { background: #e8cfa6; }
   .black { background: #8b5a36; }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
@@ -40,11 +51,20 @@
 <body>
 
 <div id="turn"></div>
-<div id="board"></div>
+<div id="frame">
+  <span></span><div class="files"></div><span></span>
+  <div class="ranks"></div><div id="board"></div><div class="ranks"></div>
+  <span></span><div class="files"></div><span></span>
+</div>
 <button id="restart">Новая игра</button>
 
 <script>
   const board = document.getElementById('board');
+
+  // буквы a-j и цифры 10-1 на рамке
+  const labels = list => list.map(x => '<span>' + x + '</span>').join('');
+  document.querySelectorAll('.files').forEach(el => el.innerHTML = labels([...'abcdefghij']));
+  document.querySelectorAll('.ranks').forEach(el => el.innerHTML = labels([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]));
 
   // остальные фигуры: f - заливка, l - контур
   function draw(box, width, f, l, inside) {
@@ -159,10 +179,53 @@
 
   const inside = (row, col) => row >= 0 && row < 10 && col >= 0 && col < 10;
 
-  // все ходы пешки с клетки row, col
+  // все ходы фигуры с клетки row, col
   function movesFrom(row, col) {
     const piece = field[row][col];
-    if (!piece || (piece.type !== 'P' && piece.type !== 'S')) return [];
+    if (!piece) return [];
+    if (piece.type === 'P' || piece.type === 'S') return pawnMoves(row, col);
+    return pieceMoves(row, col);
+  }
+
+  const STRAIGHT = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const DIAGONAL = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+  const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+
+  // ходы коня, слона, ладьи, ферзя и короля (новая фигура пока стоит)
+  function pieceMoves(row, col) {
+    const piece = field[row][col];
+    const moves = [];
+    let directions = [];
+    let far = true; // ходит на любое число клеток
+    if (piece.type === 'R') directions = STRAIGHT;
+    if (piece.type === 'B') directions = DIAGONAL;
+    if (piece.type === 'Q') directions = STRAIGHT.concat(DIAGONAL);
+    if (piece.type === 'K') { directions = STRAIGHT.concat(DIAGONAL); far = false; }
+    if (piece.type === 'N') { directions = KNIGHT; far = false; }
+
+    for (const [dr, dc] of directions) {
+      let r = row + dr, c = col + dc;
+      while (inside(r, c)) {
+        const target = field[r][c];
+        if (!target) {
+          moves.push({ row: r, col: c });
+        } else {
+          // чужую фигуру можно побить (короля пока нельзя)
+          if (target.color !== piece.color && target.type !== 'K') {
+            moves.push({ row: r, col: c, capture: true });
+          }
+          break;
+        }
+        if (!far) break;
+        r += dr; c += dc;
+      }
+    }
+    return moves;
+  }
+
+  // ходы пешки
+  function pawnMoves(row, col) {
+    const piece = field[row][col];
     const forward = piece.color === 'w' ? -1 : 1;
     const moves = [];
 
@@ -207,8 +270,9 @@
     field[move.row][move.col] = piece;
     field[from.row][from.col] = null;
 
-    // дошла до конца - превращается в ферзя
-    if (move.row === (piece.color === 'w' ? 0 : 9)) piece.type = 'Q';
+    // пешка дошла до конца - превращается в ферзя
+    const isPawn = piece.type === 'P' || piece.type === 'S';
+    if (isPawn && move.row === (piece.color === 'w' ? 0 : 9)) piece.type = 'Q';
 
     turn = turn === 'w' ? 'b' : 'w';
   }
@@ -221,7 +285,7 @@
       selected = null;
     } else {
       const piece = field[row][col];
-      const mine = piece && piece.color === turn && (piece.type === 'P' || piece.type === 'S');
+      const mine = piece && piece.color === turn;
       selected = mine ? { row: row, col: col } : null;
     }
     show();
@@ -258,7 +322,7 @@
     const canMove = field.some((line, row) => line.some((p, col) =>
       p && p.color === turn && movesFrom(row, col).length > 0));
     document.getElementById('turn').textContent =
-      (turn === 'w' ? 'Ход белых' : 'Ход чёрных') + (canMove ? '' : ' (пешкам некуда ходить)');
+      (turn === 'w' ? 'Ход белых' : 'Ход чёрных') + (canMove ? '' : ' (нет доступных ходов)');
   }
 
   document.getElementById('restart').onclick = newGame;
