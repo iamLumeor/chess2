@@ -151,7 +151,7 @@
   };
 
   // крайние ряды слева направо ('' - пустая клетка, W - новая фигура)
-  const blackRow = ['R', '', 'N', 'B', 'Q', 'K', 'B', 'N', 'W', 'R'];
+  const blackRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
   const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
 
   // ---------- игра ----------
@@ -193,10 +193,54 @@
   const DIAGONAL = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
 
-  // ходы коня, слона, ладьи, ферзя и короля (новая фигура пока стоит)
+  // пути новой фигуры: как слон, но один раз за ход отталкивается от края.
+  // В угол упирается и останавливается, свою и чужую фигуру не перепрыгивает.
+  function wingLines(row, col) {
+    const lines = [];
+    for (const [dr, dc] of DIAGONAL) {
+      const line = [];
+      let r = row, c = col, d1 = dr, d2 = dc, bounced = false;
+      while (true) {
+        let nr = r + d1, nc = c + d2;
+        if (!inside(nr, nc)) {
+          const outRow = nr < 0 || nr > 9, outCol = nc < 0 || nc > 9;
+          // стоит у края и сразу упирается, в углу или отскок уже был
+          if (line.length === 0 || bounced || (outRow && outCol)) break;
+          if (outCol) d2 = -d2; else d1 = -d1;
+          bounced = true;
+          nr = r + d1; nc = c + d2;
+          if (!inside(nr, nc)) break;
+        }
+        line.push([nr, nc]);
+        if (field[nr][nc]) break;
+        r = nr; c = nc;
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+
+  // ходы коня, слона, ладьи, ферзя, короля и новой фигуры
   function pieceMoves(row, col) {
     const piece = field[row][col];
     const moves = [];
+    if (piece.type === 'W') {
+      const seen = {};
+      for (const line of wingLines(row, col)) {
+        for (const [r, c] of line) {
+          const target = field[r][c];
+          if (seen[r + ',' + c]) continue;
+          if (!target) {
+            seen[r + ',' + c] = true;
+            moves.push({ row: r, col: c });
+          } else if (target.color !== piece.color && target.type !== 'K') {
+            seen[r + ',' + c] = true;
+            moves.push({ row: r, col: c, capture: true });
+          }
+        }
+      }
+      return moves;
+    }
     let directions = [];
     let far = true; // ходит на любое число клеток
     if (piece.type === 'R') directions = STRAIGHT;
@@ -222,7 +266,30 @@
         r += dr; c += dc;
       }
     }
+    if (piece.type === 'K') castlingMoves(row, col, moves);
     return moves;
+  }
+
+  // рокировка: король идёт на 2 клетки к ладье, ладья встаёт с другой стороны от него
+  function castlingMoves(row, col, moves) {
+    const king = field[row][col];
+    const home = king.color === 'w' ? 9 : 0;
+    const enemy = king.color === 'w' ? 'b' : 'w';
+    if (king.moved || row !== home || col !== 5 || isAttacked(row, col, enemy)) return;
+    // [столбец ладьи, куда идёт король, куда встаёт ладья, клетки, которые должны быть пусты]
+    const variants = [
+      [0, 3, 4, [1, 2, 3, 4]],
+      [9, 7, 6, [6, 7, 8]]
+    ];
+    for (const [rookCol, kingTo, rookTo, between] of variants) {
+      const rook = field[row][rookCol];
+      if (!rook || rook.type !== 'R' || rook.color !== king.color || rook.moved) continue;
+      if (between.some(c => field[row][c])) continue;
+      // король не проходит и не встаёт на клетки под боем
+      const path = kingTo > col ? [6, 7] : [4, 3];
+      if (path.some(c => isAttacked(row, c, enemy))) continue;
+      moves.push({ row: row, col: kingTo, rookFrom: rookCol, rookTo: rookTo });
+    }
   }
 
   // ходы пешки
@@ -264,6 +331,10 @@
     if (piece.type === 'P' || piece.type === 'S') {
       const forward = piece.color === 'w' ? -1 : 1;
       for (const side of [-1, 1]) squares.push([row + forward, col + side]);
+      return squares;
+    }
+    if (piece.type === 'W') {
+      for (const line of wingLines(row, col)) squares.push(...line);
       return squares;
     }
     let directions = [];
@@ -333,6 +404,14 @@
   function makeMove(from, move) {
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
+    piece.moved = true;
+
+    if (move.rookFrom !== undefined) {
+      const rook = field[from.row][move.rookFrom];
+      field[from.row][move.rookTo] = rook;
+      field[from.row][move.rookFrom] = null;
+      rook.moved = true;
+    }
 
     if (move.enPassant) field[passing.pawnRow][move.col] = null;
     passing = move.double
