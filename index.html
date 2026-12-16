@@ -76,8 +76,8 @@
   const path = d => '<path d="' + d + '"/>';
   const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6"/>';
 
-  // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская)
-  function pawn(f, l, t, crown) {
+  // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская), band - с повязкой (ферзевая)
+  function pawn(f, l, t, crown, band) {
     const shade = d => '<path d="' + d + '" fill="' + t + '" stroke="none"/>';
     const collar =
       path('M465 517 H558 L595 541 C610 553 608 580 585 580 H438 C415 580 413 553 428 541 Z') +
@@ -91,6 +91,10 @@
     const roundHead =
       '<circle cx="511" cy="437" r="86"/>' +
       shade('M560 385 C595 425 585 490 535 510 C572 475 582 430 560 385 Z');
+    // круглая голова с повязкой и ромбом (ферзевая пешка)
+    const bandHead = roundHead +
+      path('M426 425 Q511 392 596 425 L597 458 Q511 425 425 458 Z') +
+      path('M511 403 L531 425 L511 447 L491 425 Z');
     return draw('257 307 509 509', 20, f, l,
       // низ
       path('M343 790 V770 C345 744 367 720 397 718 H626 C656 720 678 744 680 770 V790 Z') +
@@ -99,7 +103,7 @@
       path('M455 582 H568 C570 625 595 655 632 678 C646 688 646 703 638 718 H385 C377 703 377 688 391 678 C428 655 453 625 455 582 Z') +
       shade('M527 592 H557 C562 635 590 665 632 690 L630 707 H575 C568 665 527 655 527 592 Z') +
       // воротник и голова
-      (crown ? collar + crownHead : roundHead + collar));
+      (crown ? collar + crownHead : (band ? bandHead : roundHead) + collar));
   }
 
   const pieces = {
@@ -155,11 +159,15 @@
   const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
 
   // ---------- игра ----------
-  // P - пешка, S - королевская пешка; w - белые, b - чёрные
+  // P - пешка, S - королевская пешка, T - ферзевая пешка; w - белые, b - чёрные
   let field;      // что стоит на каждой клетке
   let turn;       // чей ход
   let selected;   // выбранная пешка
   let passing;    // взятие на проходе
+
+  // перед королём - королевская пешка (S), перед ферзём - ферзевая (T)
+  const pawnType = back => back === 'K' ? 'S' : back === 'Q' ? 'T' : 'P';
+  const isPawnType = t => t === 'P' || t === 'S' || t === 'T';
 
   function newGame() {
     field = [];
@@ -169,9 +177,8 @@
     for (let col = 0; col < 10; col++) {
       if (blackRow[col]) field[0][col] = { type: blackRow[col], color: 'b' };
       if (whiteRow[col]) field[9][col] = { type: whiteRow[col], color: 'w' };
-      // перед королём стоит королевская пешка
-      field[1][col] = { type: blackRow[col] === 'K' ? 'S' : 'P', color: 'b' };
-      field[8][col] = { type: whiteRow[col] === 'K' ? 'S' : 'P', color: 'w' };
+      field[1][col] = { type: pawnType(blackRow[col]), color: 'b' };
+      field[8][col] = { type: pawnType(whiteRow[col]), color: 'w' };
     }
     turn = 'w';
     selected = null;
@@ -185,7 +192,7 @@
   function movesFrom(row, col) {
     const piece = field[row][col];
     if (!piece) return [];
-    if (piece.type === 'P' || piece.type === 'S') return pawnMoves(row, col);
+    if (isPawnType(piece.type)) return pawnMoves(row, col);
     return pieceMoves(row, col);
   }
 
@@ -302,11 +309,23 @@
     const directions = piece.type === 'S' ? [forward, -forward] : [forward];
     for (const d of directions) {
       const used = d === forward ? piece.wentForward : piece.wentBack;
-      if (!inside(row + d, col) || field[row + d][col]) continue;
-      moves.push({ row: row + d, col: col });
-      // первый раз в эту сторону можно на две клетки
-      if (!used && inside(row + 2 * d, col) && !field[row + 2 * d][col]) {
-        moves.push({ row: row + 2 * d, col: col, double: d === forward });
+      // первый раз вперёд: ферзевая до 3 клеток, остальные до 2
+      const maxStep = used ? 1 : (piece.type === 'T' && d === forward ? 3 : 2);
+      for (let k = 1; k <= maxStep; k++) {
+        if (!inside(row + k * d, col) || field[row + k * d][col]) break;
+        const m = { row: row + k * d, col: col };
+        if (k > 1 && d === forward) {
+          m.skipped = [];
+          for (let q = 1; q < k; q++) m.skipped.push({ row: row + q * d, col: col });
+        }
+        moves.push(m);
+      }
+    }
+
+    // ферзевая пешка ходит в стороны на одну клетку
+    if (piece.type === 'T') {
+      for (const side of [-1, 1]) {
+        if (inside(row, col + side) && !field[row][col + side]) moves.push({ row: row, col: col + side, sideways: true });
       }
     }
 
@@ -317,7 +336,7 @@
       const target = field[r][c];
       if (target && target.color !== piece.color && target.type !== 'K') {
         moves.push({ row: r, col: c, capture: true });
-      } else if (!target && passing && passing.row === r && passing.col === c) {
+      } else if (!target && passing && passing.color !== piece.color && passing.squares.some(q => q.row === r && q.col === c)) {
         moves.push({ row: r, col: c, capture: true, enPassant: true });
       }
     }
@@ -328,7 +347,7 @@
   function attacksFrom(row, col) {
     const piece = field[row][col];
     const squares = [];
-    if (piece.type === 'P' || piece.type === 'S') {
+    if (isPawnType(piece.type)) {
       const forward = piece.color === 'w' ? -1 : 1;
       for (const side of [-1, 1]) squares.push([row + forward, col + side]);
       return squares;
@@ -390,13 +409,13 @@
       field[move.row][move.col] = piece;
       field[row][col] = null;
       if (move.enPassant) {
-        taken = field[passing.pawnRow][move.col];
-        field[passing.pawnRow][move.col] = null;
+        taken = field[passing.pawnRow][passing.pawnCol];
+        field[passing.pawnRow][passing.pawnCol] = null;
       }
       const bad = inCheck(piece.color);
       field[row][col] = piece;
       field[move.row][move.col] = saved;
-      if (move.enPassant) field[passing.pawnRow][move.col] = taken;
+      if (move.enPassant) field[passing.pawnRow][passing.pawnCol] = taken;
       return !bad;
     });
   }
@@ -413,19 +432,19 @@
       rook.moved = true;
     }
 
-    if (move.enPassant) field[passing.pawnRow][move.col] = null;
-    passing = move.double
-      ? { row: from.row + forward, col: from.col, pawnRow: move.row }
+    if (move.enPassant) field[passing.pawnRow][passing.pawnCol] = null;
+    passing = move.skipped
+      ? { squares: move.skipped, pawnRow: move.row, pawnCol: move.col, color: piece.color }
       : null;
 
     if (move.col === from.col && (move.row - from.row) * forward < 0) piece.wentBack = true;
-    else piece.wentForward = true;
+    else if (!move.sideways) piece.wentForward = true;
 
     field[move.row][move.col] = piece;
     field[from.row][from.col] = null;
 
     // пешка дошла до конца - превращается в ферзя
-    const isPawn = piece.type === 'P' || piece.type === 'S';
+    const isPawn = isPawnType(piece.type);
     if (isPawn && move.row === (piece.color === 'w' ? 0 : 9)) piece.type = 'Q';
 
     turn = turn === 'w' ? 'b' : 'w';
@@ -454,6 +473,7 @@
     const color = piece.color === 'w' ? WHITE : BLACK;
     if (piece.type === 'P') return pawn(color.fill, LINE, color.shade, false);
     if (piece.type === 'S') return pawn(color.fill, LINE, color.shade, true);
+    if (piece.type === 'T') return pawn(color.fill, LINE, color.shade, false, true);
     return pieces[piece.type](color.fill, LINE);
   }
 
