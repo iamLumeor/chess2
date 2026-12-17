@@ -43,11 +43,13 @@
   #board div { position: relative; }
   #board div.selected { background: #9bbf5c; }
   #board div.move::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #6fa32e; }
-  #board div.capture { box-shadow: inset 0 0 0 4px #e0393e; }
+  #board div.capture { box-shadow: inset 0 0 0 2px #e0393e; }
+  #board div.shot { box-shadow: inset 0 0 0 3px #e08a1e; }
   #board div.check { box-shadow: inset 0 0 0 4px #e0393e; }
   #board svg.flag { position: absolute; top: 3%; right: 3%; width: 34%; height: 34%; }
   #turn { font-size: 20px; font-weight: bold; }
   button { font-size: 16px; padding: 10px 22px; }
+  button.on { background: #e08a1e; color: #fff; }
 </style>
 </head>
 <body>
@@ -58,6 +60,7 @@
   <div class="ranks"></div><div id="board"></div><div class="ranks"></div>
   <span></span><div class="files"></div><span></span>
 </div>
+<button id="shot" hidden>Выстрел катапульты</button>
 <button id="restart">Новая игра</button>
 
 <script>
@@ -76,7 +79,7 @@
   const path = d => '<path d="' + d + '"/>';
   const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6"/>';
 
-  // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская), band - с повязкой (ферзевая)
+  // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская)
   function pawn(f, l, t, crown, band) {
     const shade = d => '<path d="' + d + '" fill="' + t + '" stroke="none"/>';
     const collar =
@@ -91,10 +94,10 @@
     const roundHead =
       '<circle cx="511" cy="437" r="86"/>' +
       shade('M560 385 C595 425 585 490 535 510 C572 475 582 430 560 385 Z');
-    // круглая голова с повязкой и ромбом (ферзевая пешка)
     const bandHead = roundHead +
-      path('M426 425 Q511 392 596 425 L597 458 Q511 425 425 458 Z') +
-      path('M511 403 L531 425 L511 447 L491 425 Z');
+      '<path d="M428 410 Q511 446 594 410 L596 448 Q511 484 426 448 Z" fill="' + t + '" stroke-width="10"/>' +
+      '<path d="M511 417 L534 447 L511 477 L488 447 Z" fill="' + f + '" stroke-width="10"/>' +
+      '<path d="M511 430 L523 447 L511 464 L499 447 Z" fill="' + t + '" stroke="none"/>';
     return draw('257 307 509 509', 20, f, l,
       // низ
       path('M343 790 V770 C345 744 367 720 397 718 H626 C656 720 678 744 680 770 V790 Z') +
@@ -143,6 +146,33 @@
       path('M638 520 C645 560 640 595 625 625') +
       '<ellipse cx="512" cy="495" rx="13" ry="22" transform="rotate(40 512 495)" fill="' + l + '" stroke="none"/>' +
       '<circle cx="418" cy="630" r="13" fill="' + l + '" stroke="none"/>'),
+    // катапульта: f - заливка, l - контур, c - цвета, p - сама фигура
+    C: (f, l, c, p) => {
+      const t = c.shade;
+      const shade = d => '<path d="' + d + '" fill="' + t + '" stroke="none"/>';
+      const ball = p.shotUsed ? '' :
+        '<circle cx="508" cy="222" r="108" fill="' + c.ball + '"/>' +
+        '<path d="M562 128 C626 172 630 255 564 292 C594 247 604 178 562 128 Z" fill="' + c.ballShade + '" stroke="none"/>';
+      return draw('232 85 560 850', 10, f, l,
+        '<ellipse cx="509" cy="250" rx="169" ry="36"/>' +
+        '<ellipse cx="509" cy="250" rx="153" ry="22"/>' +
+        ball +
+        '<path d="M340 252 C345 282 420 300 509 300 C598 300 673 282 678 252 L664 250 C650 262 590 268 509 268 C428 268 368 262 354 250 Z"/>' +
+        path('M341 256 C345 284 420 301 509 301 C598 301 673 284 677 256 C672 335 622 385 578 398 H440 C396 385 346 335 341 256 Z') +
+        shade('M648 296 C665 286 674 274 677 256 C672 335 622 385 578 398 H520 C610 380 648 345 648 296 Z') +
+        '<rect x="428" y="394" width="162" height="26" rx="13"/>' +
+        '<rect x="415" y="414" width="188" height="34" rx="15"/>' +
+        shade('M560 424 H590 Q600 433 590 444 H560 Z') +
+        path('M438 446 H582 L592 600 L596 790 H424 L430 600 Z') +
+        path('M482 492 Q510 448 538 492 L692 788 H330 Z') +
+        '<path d="M510 562 L621 788 H399 Z" fill="' + t + '"/>' +
+        '<path d="M479 632 H541 M467 658 H553 M440 716 Q510 728 580 716 M420 757 Q510 769 600 757" fill="none"/>' +
+        '<circle cx="511" cy="508" r="17" fill="' + f + '"/>' +
+        '<rect x="297" y="788" width="429" height="64" rx="20"/>' +
+        shade('M606 794 H716 Q720 794 720 800 V842 Q720 846 716 846 H606 Z') +
+        '<rect x="266" y="852" width="492" height="72" rx="20"/>' +
+        shade('M652 858 H748 Q752 858 752 864 V912 Q752 918 748 918 H652 Z'));
+    },
     // новая фигура
     W: (f, l) => draw('110 220 805 805', 28, f, l,
       path('M427 495 C445 530 445 580 428 630 H594 C578 580 578 530 598 495 Z') +
@@ -154,16 +184,17 @@
       '<path d="M303 265 L512 405 L721 265 L682 416 L512 565 L342 416 Z" stroke-linejoin="miter"/>')
   };
 
-  // крайние ряды слева направо ('' - пустая клетка, W - новая фигура)
-  const blackRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
-  const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', '', 'R'];
+  // крайние ряды слева направо (W - крылатая фигура, C - катапульта)
+  const blackRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
+  const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
 
   // ---------- игра ----------
-  // P - пешка, S - королевская пешка, T - ферзевая пешка; w - белые, b - чёрные
+  // P - пешка, S - королевская пешка; w - белые, b - чёрные
   let field;      // что стоит на каждой клетке
   let turn;       // чей ход
   let selected;   // выбранная пешка
   let passing;    // взятие на проходе
+  let aim = false; // режим выстрела катапульты
 
   // перед королём - королевская пешка (S), перед ферзём - ферзевая (T)
   const pawnType = back => back === 'K' ? 'S' : back === 'Q' ? 'T' : 'P';
@@ -177,12 +208,14 @@
     for (let col = 0; col < 10; col++) {
       if (blackRow[col]) field[0][col] = { type: blackRow[col], color: 'b' };
       if (whiteRow[col]) field[9][col] = { type: whiteRow[col], color: 'w' };
+      // перед королём стоит королевская пешка
       field[1][col] = { type: pawnType(blackRow[col]), color: 'b' };
       field[8][col] = { type: pawnType(whiteRow[col]), color: 'w' };
     }
     turn = 'w';
     selected = null;
     passing = null;
+    aim = false;
     show();
   }
 
@@ -243,6 +276,24 @@
           } else if (target.color !== piece.color && target.type !== 'K') {
             seen[r + ',' + c] = true;
             moves.push({ row: r, col: c, capture: true });
+          }
+        }
+      }
+      return moves;
+    }
+    if (piece.type === 'C') {
+      // прыгает на 3-ю и 4-ю клетку по прямой (считая свою клетку первой)
+      for (const [dr, dc] of STRAIGHT) {
+        for (const k of [2, 3]) {
+          const r = row + dr * k, c = col + dc * k;
+          if (!inside(r, c)) continue;
+          const target = field[r][c];
+          if (!target) {
+            moves.push({ row: r, col: c });
+          } else if (target.color !== piece.color && target.type !== 'K') {
+            moves.push({ row: r, col: c, capture: true });
+            // выстрел: один раз за игру, бьёт не сходя с места
+            if (!piece.shotUsed) moves.push({ row: r, col: c, capture: true, shot: true });
           }
         }
       }
@@ -356,6 +407,12 @@
       for (const line of wingLines(row, col)) squares.push(...line);
       return squares;
     }
+    if (piece.type === 'C') {
+      for (const [dr, dc] of STRAIGHT) {
+        for (const k of [2, 3]) squares.push([row + dr * k, col + dc * k]);
+      }
+      return squares;
+    }
     let directions = [];
     let far = true;
     if (piece.type === 'R') directions = STRAIGHT;
@@ -404,6 +461,14 @@
   function legalMoves(row, col) {
     const piece = field[row][col];
     return movesFrom(row, col).filter(move => {
+           if (move.shot) {
+        // выстрел: фигура-цель исчезает, катапульта стоит на месте
+        const victim = field[move.row][move.col];
+        field[move.row][move.col] = null;
+        const bad = inCheck(piece.color);
+        field[move.row][move.col] = victim;
+        return !bad;
+      }
       const saved = field[move.row][move.col];
       let taken = null;
       field[move.row][move.col] = piece;
@@ -424,6 +489,14 @@
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
     piece.moved = true;
+
+    if (move.shot) {
+      field[move.row][move.col] = null;
+      piece.shotUsed = true;
+      passing = null;
+      turn = turn === 'w' ? 'b' : 'w';
+      return;
+    }
 
     if (move.rookFrom !== undefined) {
       const rook = field[from.row][move.rookFrom];
@@ -452,11 +525,13 @@
 
   function tap(row, col) {
     const move = selected && legalMoves(selected.row, selected.col)
-      .find(m => m.row === row && m.col === col);
+      .find(m => m.row === row && m.col === col && !!m.shot === aim);
     if (move) {
       makeMove(selected, move);
       selected = null;
+      aim = false;
     } else {
+      aim = false;
       const piece = field[row][col];
       const mine = piece && piece.color === turn;
       selected = mine ? { row: row, col: col } : null;
@@ -466,15 +541,15 @@
 
   // цвета фигур: обводка у всех одна
   const LINE = '#111111';
-  const WHITE = { fill: '#f7f1e5', shade: '#e6dcc8' };
-  const BLACK = { fill: '#4a4a4a', shade: '#383838' };
+  const WHITE = { fill: '#f7f1e5', shade: '#e6dcc8', ball: '#4a403a', ballShade: '#3a322d' };
+  const BLACK = { fill: '#4a4a4a', shade: '#383838', ball: '#f7f1e5', ballShade: '#e6dcc8' };
 
   function picture(piece) {
     const color = piece.color === 'w' ? WHITE : BLACK;
     if (piece.type === 'P') return pawn(color.fill, LINE, color.shade, false);
     if (piece.type === 'S') return pawn(color.fill, LINE, color.shade, true);
     if (piece.type === 'T') return pawn(color.fill, LINE, color.shade, false, true);
-    return pieces[piece.type](color.fill, LINE);
+    return pieces[piece.type](color.fill, LINE, color, piece);
   }
 
   // белый флаг в красном кружке (мат)
@@ -484,7 +559,13 @@
 
   // нарисовать доску заново
   function show() {
-    const moves = selected ? legalMoves(selected.row, selected.col) : [];
+    const allMoves = selected ? legalMoves(selected.row, selected.col) : [];
+    const canShot = allMoves.some(m => m.shot);
+    if (!canShot) aim = false;
+    const moves = allMoves.filter(m => !!m.shot === aim);
+    shotButton.hidden = !canShot;
+    shotButton.textContent = aim ? 'Выстрел: включён' : 'Выстрел катапульты';
+    shotButton.classList.toggle('on', aim);
     // шах и мат для того, чей сейчас ход
     let anyMove = false;
     for (let r = 0; r < 10 && !anyMove; r++) {
@@ -508,7 +589,7 @@
           if (mate) cell.innerHTML += FLAG;
         }
         const move = moves.find(m => m.row === row && m.col === col);
-        if (move) cell.classList.add(move.capture ? 'capture' : 'move');
+        if (move) cell.classList.add(move.shot ? 'shot' : move.capture ? 'capture' : 'move');
         cell.onclick = () => tap(row, col);
         board.appendChild(cell);
       }
@@ -520,6 +601,8 @@
     document.getElementById('turn').textContent = text;
   }
 
+  const shotButton = document.getElementById('shot');
+  shotButton.onclick = () => { aim = !aim; show(); };
   document.getElementById('restart').onclick = newGame;
   newGame();
 </script>
