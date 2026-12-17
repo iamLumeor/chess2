@@ -489,7 +489,6 @@
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
     piece.moved = true;
-
     if (move.shot) {
       field[move.row][move.col] = null;
       piece.shotUsed = true;
