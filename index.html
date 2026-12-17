@@ -49,6 +49,15 @@
   #board svg.flag { position: absolute; top: 3%; right: 3%; width: 34%; height: 34%; }
   #turn { font-size: 20px; font-weight: bold; }
   button { font-size: 16px; padding: 10px 22px; }
+  #controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  select { font-size: 16px; padding: 8px; }
+  #promo { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #promo[hidden] { display: none; }
+  #promoBox { background: #3d3a37; border-radius: 12px; padding: 14px; width: min(86vw, 420px); }
+  #promoTitle { color: #f0d9b5; font-weight: bold; text-align: center; margin-bottom: 10px; }
+  #promoGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-radius: 6px; overflow: hidden; }
+  .promoCell { border: 0; padding: 6px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .promoCell svg { width: 100%; height: 100%; }
   button.on { background: #e08a1e; color: #fff; }
 </style>
 </head>
@@ -60,8 +69,27 @@
   <div class="ranks"></div><div id="board"></div><div class="ranks"></div>
   <span></span><div class="files"></div><span></span>
 </div>
+<div id="controls">
+  <select id="mode">
+    <option value="0">Два игрока</option>
+    <option value="1">Бот: лёгкий</option>
+    <option value="2">Бот: средний</option>
+    <option value="3">Бот: сильный</option>
+  </select>
+  <select id="side">
+    <option value="w">Я играю белыми</option>
+    <option value="b">Я играю чёрными</option>
+  </select>
+</div>
 <button id="shot" hidden>Выстрел катапульты</button>
 <button id="restart">Новая игра</button>
+
+<div id="promo" hidden>
+  <div id="promoBox">
+    <div id="promoTitle">Выберите фигуру</div>
+    <div id="promoGrid"></div>
+  </div>
+</div>
 
 <script>
   const board = document.getElementById('board');
@@ -77,7 +105,7 @@
       '" stroke-linejoin="round" stroke-linecap="round">' + inside + '</svg>';
   }
   const path = d => '<path d="' + d + '"/>';
-  const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="6"/>';
+  const dot = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="4.5"/>';
 
   // пешка: f - заливка, l - контур, t - тень, crown - с короной (королевская)
   function pawn(f, l, t, crown, band) {
@@ -118,13 +146,20 @@
       path('M50 55 C44 43 39 35 39 30 C39 17 61 17 61 30 C61 35 56 43 50 55 Z') +
       path('M19 69 Q50 61 81 69 L79 93 Q50 99 21 93 Z') +
       path('M20 78 Q50 72 80 78 M21 86 Q50 81 79 86')),
-    // ферзь
-    Q: (f, l) => draw('0 0 100 100', 3, f, l,
-      path('M23 60 L11 27 L30 49 L30 19 L41 47 L50 16 L59 47 L70 19 L70 49 L89 27 L77 60 Z') +
-      path('M23 60 Q50 51 77 60 Q76 66 71 70 Q70 75 75 80 Q73 84 77 89 Q50 101 23 89 Q27 84 25 80 Q30 75 29 70 Q24 66 23 60 Z') +
-      path('M29 70 Q50 63 71 70 M25 80 Q50 72 75 80') +
-      path('M32 89 Q50 83 68 89 Q50 94 32 89 Z') +
-      dot(10, 23) + dot(30, 14) + dot(50, 11) + dot(70, 14) + dot(90, 23)),
+    // ферзь: пять зубцов с шариками, на повязке ромб
+    Q: (f, l, c) => {
+      const t = c.shade;
+      const shade = d => '<path d="' + d + '" fill="' + t + '" stroke="none"/>';
+      return draw('0 0 100 100', 3.5, f, l,
+        path('M27 58 L15 28 L24 48 L32 20 L41 48 L50 14 L59 48 L68 20 L76 48 L85 28 L73 58 Z') +
+        path('M27 58 Q50 52 73 58 L72 67 Q50 62 28 67 Z') +
+        path('M32 67 Q50 72 68 67 Q64 78 70 88 H30 Q36 78 32 67 Z') +
+        shade('M58 71 Q66 70 68 67 Q64 78 70 88 H62 Q64 78 58 71 Z') +
+        path('M22 88 H78 Q81 92 78 97 H22 Q19 92 22 88 Z') +
+        shade('M66 89.5 H77 Q78.5 92 77 95.5 H66 Z') +
+        dot(15, 25) + dot(32, 17) + dot(50, 11) + dot(68, 17) + dot(85, 25) +
+        path('M50 55.5 L54 60.3 L50 65 L46 60.3 Z'));
+    },
     // ладья
     R: (f, l) => draw('0 0 100 100', 4, f, l,
       path('M24 34 V16 H34 V23 H44 V16 H56 V23 H66 V16 H76 V34 Z') +
@@ -155,18 +190,16 @@
         '<path d="M562 128 C626 172 630 255 564 292 C594 247 604 178 562 128 Z" fill="' + c.ballShade + '" stroke="none"/>';
       return draw('232 85 560 850', 10, f, l,
         '<ellipse cx="509" cy="250" rx="169" ry="36"/>' +
-        '<ellipse cx="509" cy="250" rx="153" ry="22"/>' +
         ball +
-        '<path d="M340 252 C345 282 420 300 509 300 C598 300 673 282 678 252 L664 250 C650 262 590 268 509 268 C428 268 368 262 354 250 Z"/>' +
-        path('M341 256 C345 284 420 301 509 301 C598 301 673 284 677 256 C672 335 622 385 578 398 H440 C396 385 346 335 341 256 Z') +
-        shade('M648 296 C665 286 674 274 677 256 C672 335 622 385 578 398 H520 C610 380 648 345 648 296 Z') +
+        path('M340 250 A169 36 0 0 0 678 250 C674 335 622 385 578 398 H440 C396 385 344 335 340 250 Z') +
+        shade('M650 280 C664 272 674 262 677 252 C674 335 622 385 578 398 H520 C610 380 650 345 650 280 Z') +
         '<rect x="428" y="394" width="162" height="26" rx="13"/>' +
         '<rect x="415" y="414" width="188" height="34" rx="15"/>' +
         shade('M560 424 H590 Q600 433 590 444 H560 Z') +
         path('M438 446 H582 L592 600 L596 790 H424 L430 600 Z') +
         path('M482 492 Q510 448 538 492 L692 788 H330 Z') +
         '<path d="M510 562 L621 788 H399 Z" fill="' + t + '"/>' +
-        '<path d="M479 632 H541 M467 658 H553 M440 716 Q510 728 580 716 M420 757 Q510 769 600 757" fill="none"/>' +
+        '<path d="M440 716 Q510 728 580 716 M420 757 Q510 769 600 757" fill="none"/>' +
         '<circle cx="511" cy="508" r="17" fill="' + f + '"/>' +
         '<rect x="297" y="788" width="429" height="64" rx="20"/>' +
         shade('M606 794 H716 Q720 794 720 800 V842 Q720 846 716 846 H606 Z') +
@@ -187,14 +220,20 @@
   // крайние ряды слева направо (W - крылатая фигура, C - катапульта)
   const blackRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
   const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
-
-  // ---------- игра ----------
+    // ---------- игра ----------
   // P - пешка, S - королевская пешка; w - белые, b - чёрные
   let field;      // что стоит на каждой клетке
   let turn;       // чей ход
   let selected;   // выбранная пешка
   let passing;    // взятие на проходе
   let aim = false; // режим выстрела катапульты
+  let pendingPromotion = null; // пешка дошла до края и ждёт выбора фигуры
+  let autoPromote = false;     // бот всегда выбирает ферзя
+  let mode = 0;                // 0 - два игрока, 1-3 - уровень бота
+  let humanColor = 'w';        // за кого играет человек
+  let botThinking = false;
+  let gameId = 0;
+  const PROMO_ORDER = ['Q', 'R', 'B', 'N', 'W', 'C', 'P', 'S', 'T'];
 
   // перед королём - королевская пешка (S), перед ферзём - ферзевая (T)
   const pawnType = back => back === 'K' ? 'S' : back === 'Q' ? 'T' : 'P';
@@ -216,6 +255,9 @@
     selected = null;
     passing = null;
     aim = false;
+    pendingPromotion = null;
+    botThinking = false;
+    gameId++;
     show();
   }
 
@@ -393,8 +435,7 @@
     }
     return moves;
   }
-
-  // клетки, которые фигура атакует (нужно для шаха)
+    // клетки, которые фигура атакует (нужно для шаха)
   function attacksFrom(row, col) {
     const piece = field[row][col];
     const squares = [];
@@ -431,12 +472,64 @@
     return squares;
   }
 
-  // бьёт ли кто-то из цвета by клетку row, col
+  // бьёт ли кто-то из цвета by клетку row, col (ищем атакующих от самой клетки)
   function isAttacked(row, col, by) {
+    const pf = by === 'w' ? -1 : 1;
+    for (const side of [-1, 1]) {
+      const r = row - pf, c = col + side;
+      if (inside(r, c)) {
+        const p = field[r][c];
+        if (p && p.color === by && isPawnType(p.type)) return true;
+      }
+    }
+    for (const [dr, dc] of KNIGHT) {
+      const r = row + dr, c = col + dc;
+      if (inside(r, c)) {
+        const p = field[r][c];
+        if (p && p.color === by && p.type === 'N') return true;
+      }
+    }
+    for (const [dr, dc] of STRAIGHT.concat(DIAGONAL)) {
+      const r = row + dr, c = col + dc;
+      if (inside(r, c)) {
+        const p = field[r][c];
+        if (p && p.color === by && p.type === 'K') return true;
+      }
+    }
+    for (const [dr, dc] of STRAIGHT) {
+      let r = row + dr, c = col + dc;
+      while (inside(r, c)) {
+        const p = field[r][c];
+        if (p) {
+          if (p.color === by && (p.type === 'R' || p.type === 'Q')) return true;
+          break;
+        }
+        r += dr; c += dc;
+      }
+      for (const k of [2, 3]) {
+        const cr = row + dr * k, cc = col + dc * k;
+        if (inside(cr, cc)) {
+          const p = field[cr][cc];
+          if (p && p.color === by && p.type === 'C') return true;
+        }
+      }
+    }
+    for (const [dr, dc] of DIAGONAL) {
+      let r = row + dr, c = col + dc;
+      while (inside(r, c)) {
+        const p = field[r][c];
+        if (p) {
+          if (p.color === by && (p.type === 'B' || p.type === 'Q')) return true;
+          break;
+        }
+        r += dr; c += dc;
+      }
+    }
     for (let r = 0; r < 10; r++) {
       for (let c = 0; c < 10; c++) {
         const p = field[r][c];
-        if (p && p.color === by && attacksFrom(r, c).some(s => s[0] === row && s[1] === col)) return true;
+        if (p && p.color === by && p.type === 'W' &&
+            attacksFrom(r, c).some(q => q[0] === row && q[1] === col)) return true;
       }
     }
     return false;
@@ -461,7 +554,7 @@
   function legalMoves(row, col) {
     const piece = field[row][col];
     return movesFrom(row, col).filter(move => {
-           if (move.shot) {
+      if (move.shot) {
         // выстрел: фигура-цель исчезает, катапульта стоит на месте
         const victim = field[move.row][move.col];
         field[move.row][move.col] = null;
@@ -489,6 +582,7 @@
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
     piece.moved = true;
+
     if (move.shot) {
       field[move.row][move.col] = null;
       piece.shotUsed = true;
@@ -515,14 +609,25 @@
     field[move.row][move.col] = piece;
     field[from.row][from.col] = null;
 
-    // пешка дошла до конца - превращается в ферзя
+    // пешка дошла до края: игрок выбирает фигуру в окне, бот берёт ферзя
     const isPawn = isPawnType(piece.type);
-    if (isPawn && move.row === (piece.color === 'w' ? 0 : 9)) piece.type = 'Q';
+    if (isPawn && move.row === (piece.color === 'w' ? 0 : 9)) {
+      if (autoPromote) piece.type = 'Q';
+      else pendingPromotion = { row: move.row, col: move.col };
+    }
 
     turn = turn === 'w' ? 'b' : 'w';
   }
 
+  function choosePromotion(type) {
+    const p = field[pendingPromotion.row][pendingPromotion.col];
+    if (type !== p.type) field[pendingPromotion.row][pendingPromotion.col] = { type: type, color: p.color, moved: true };
+    pendingPromotion = null;
+    show();
+  }
+
   function tap(row, col) {
+    if (pendingPromotion || botThinking || (mode !== 0 && turn !== humanColor)) return;
     const move = selected && legalMoves(selected.row, selected.col)
       .find(m => m.row === row && m.col === col && !!m.shot === aim);
     if (move) {
@@ -536,6 +641,125 @@
       selected = mine ? { row: row, col: col } : null;
     }
     show();
+        } 
+    // ---------- бот ----------
+  const VALUE = { P: 100, S: 130, T: 150, N: 320, B: 330, R: 500, W: 450, C: 420, Q: 900, K: 0 };
+
+  function snapshot() {
+    return { field: field.map(row => row.map(p => p ? Object.assign({}, p) : null)), turn: turn, passing: passing };
+  }
+  function restore(saved) {
+    field = saved.field; turn = saved.turn; passing = saved.passing;
+  }
+
+  function allMoves(color) {
+    const list = [];
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const p = field[r][c];
+        if (p && p.color === color) {
+          for (const m of legalMoves(r, c)) list.push({ from: { row: r, col: c }, move: m });
+        }
+      }
+    }
+    return list;
+  }
+
+  // оценка позиции глазами цвета color
+  function evaluate(color) {
+    let score = 0;
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        const p = field[r][c];
+        if (!p) continue;
+        let v = VALUE[p.type];
+        if (isPawnType(p.type)) {
+          v += (p.color === 'w' ? 9 - r : r) * 6;
+        } else if (p.type !== 'K' && p.type !== 'R' && p.type !== 'Q') {
+          v += (9 - Math.abs(r - 4.5) - Math.abs(c - 4.5)) * 2;
+        }
+        if (p.type === 'C' && !p.shotUsed) v += 40;
+        score += p.color === color ? v : -v;
+      }
+    }
+    return score;
+  }
+
+  let deadline = 0, timeUp = false;
+
+  function negamax(depth, alpha, beta, ply) {
+    if (Date.now() > deadline) { timeUp = true; return 0; }
+    const color = turn;
+    if (depth === 0) return evaluate(color);
+    const moves = allMoves(color);
+    if (!moves.length) return inCheck(color) ? -100000 + ply : 0;
+    for (const m of moves) {
+      const t = field[m.move.row][m.move.col];
+      m.key = m.move.capture ? (t ? VALUE[t.type] : 100) : 0;
+    }
+    moves.sort((a, b) => b.key - a.key);
+    let best = -Infinity;
+    for (const m of moves) {
+      const saved = snapshot();
+      makeMove(m.from, m.move);
+      const score = -negamax(depth - 1, -beta, -alpha, ply + 1);
+      restore(saved);
+      if (timeUp) return 0;
+      if (score > best) best = score;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  // уровни: 1 - лёгкий (глубина 1 и много случайности), 2 - средний, 3 - сильный
+  function botChoose() {
+    const moves = allMoves(turn);
+    if (!moves.length) return null;
+    const level = mode;
+    const maxDepth = [0, 1, 2, 4][level];
+    const limit = [0, 400, 2500, 5000][level];
+    const noise = [0, 220, 30, 0][level];
+    deadline = Date.now() + limit;
+    let bestMove = null;
+    for (let d = 1; d <= maxDepth; d++) {
+      timeUp = false;
+      let bestScore = -Infinity, current = null;
+      if (bestMove) moves.sort((a, b) => (b === bestMove) - (a === bestMove));
+      for (const m of moves) {
+        const saved = snapshot();
+        makeMove(m.from, m.move);
+        const alpha = noise > 0 ? -Infinity : bestScore;
+        const score = -negamax(d - 1, -Infinity, noise > 0 ? Infinity : -alpha, 1) + Math.random() * noise;
+        restore(saved);
+        if (timeUp) break;
+        if (score > bestScore) { bestScore = score; current = m; }
+      }
+      if (timeUp) break;
+      bestMove = current;
+      if (bestScore > 90000) break;
+    }
+    if (!bestMove) bestMove = moves[Math.floor(Math.random() * moves.length)];
+    return bestMove;
+  }
+
+  function botTurn() {
+    if (mode === 0 || turn === humanColor || pendingPromotion || botThinking) return;
+    botThinking = true;
+    document.getElementById('turn').textContent = 'Бот думает...';
+    const id = gameId;
+    setTimeout(() => {
+      if (id !== gameId) return;
+      const saved = snapshot();
+      autoPromote = true;
+      const pick = botChoose();
+      restore(saved);
+      if (pick) makeMove(pick.from, pick.move);
+      autoPromote = false;
+      botThinking = false;
+      selected = null;
+      show();
+    }, 60);
   }
 
   // цвета фигур: обводка у всех одна
@@ -597,9 +821,29 @@
     if (mate) text = 'Мат! Победили ' + (turn === 'w' ? 'чёрные' : 'белые');
     else if (!anyMove) text = 'Пат: ничья';
     else if (check) text += ' (шах!)';
+    if (pendingPromotion) text = 'Выберите фигуру';
     document.getElementById('turn').textContent = text;
+
+    // окно выбора фигуры для дошедшей пешки (3 на 3)
+    promo.hidden = !pendingPromotion;
+    if (pendingPromotion) {
+      const pp = field[pendingPromotion.row][pendingPromotion.col];
+      promoGrid.innerHTML = '';
+      PROMO_ORDER.forEach((t, i) => {
+        const b = document.createElement('button');
+        b.className = 'promoCell ' + ((Math.floor(i / 3) + i % 3) % 2 === 0 ? 'white' : 'black');
+        b.innerHTML = picture({ type: t, color: pp.color });
+        b.onclick = () => choosePromotion(t);
+        promoGrid.appendChild(b);
+      });
+    }
+    botTurn();
   }
 
+  const promo = document.getElementById('promo');
+  const promoGrid = document.getElementById('promoGrid');
+  document.getElementById('mode').onchange = e => { mode = +e.target.value; newGame(); };
+  document.getElementById('side').onchange = e => { humanColor = e.target.value; newGame(); };
   const shotButton = document.getElementById('shot');
   shotButton.onclick = () => { aim = !aim; show(); };
   document.getElementById('restart').onclick = newGame;
