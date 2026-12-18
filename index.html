@@ -14,9 +14,29 @@
     flex-direction: column;
     gap: 14px;
     font-family: sans-serif;
-    color: #1a1a1a;
-    background: #e7e9ec;
+    color: var(--text);
+    background: var(--bg);
   }
+  :root {
+    --bg: #e7e9ec; --text: #1a1a1a; --panel: #ffffff;
+    --btn-bg: #2b2b2b; --btn-text: #f2f2f2; --btn-border: #000000;
+  }
+  body.dark {
+    --bg: #1f2023; --text: #e8e8e8; --panel: #2d2f33;
+    --btn-bg: #efefef; --btn-text: #1a1a1a; --btn-border: #9a9a9a;
+  }
+  button, select { background: var(--btn-bg); color: var(--btn-text); border: 1px solid var(--btn-border); border-radius: 8px; }
+  button.icon { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  button.icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #tools { display: flex; gap: 10px; }
+  #settingsBtn { position: fixed; top: 8px; right: 8px; z-index: 5; }
+  #settings { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #settings[hidden] { display: none; }
+  #settingsBox { background: var(--panel); color: var(--text); border-radius: 12px; padding: 18px; width: min(86vw, 360px); display: flex; flex-direction: column; gap: 14px; }
+  #settingsTitle { font-size: 20px; font-weight: bold; }
+  .seg { display: flex; gap: 8px; }
+  .seg button { flex: 1; }
+  .seg button.active { outline: 3px solid #e08a1e; }
   #board {
     width: min(96vw - 44px, 72vh, 600px);
     aspect-ratio: 1;
@@ -49,6 +69,7 @@
   #board svg.flag { position: absolute; top: 3%; right: 3%; width: 34%; height: 34%; }
   #turn { font-size: 20px; font-weight: bold; }
   button { font-size: 16px; padding: 10px 22px; }
+  button.icon { padding: 0; }
   #controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   select { font-size: 16px; padding: 8px; }
   #promo { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -56,25 +77,30 @@
   #promoBox { background: #3d3a37; border-radius: 12px; padding: 14px; width: min(86vw, 420px); }
   #promoTitle { color: #f0d9b5; font-weight: bold; text-align: center; margin-bottom: 10px; }
   #promoGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-radius: 6px; overflow: hidden; }
-  .promoCell { border: 0; padding: 6px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .promoCell { border: 0; border-radius: 0; padding: 6px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .promoCell svg { width: 100%; height: 100%; }
   button.on { background: #e08a1e; color: #fff; }
 </style>
 </head>
 <body>
 
+<button id="settingsBtn" class="icon" aria-label="Настройки" title="Настройки"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 <div id="turn"></div>
 <div id="frame">
   <span></span><div class="files"></div><span></span>
   <div class="ranks"></div><div id="board"></div><div class="ranks"></div>
   <span></span><div class="files"></div><span></span>
 </div>
+<div id="tools">
+  <button id="flip" class="icon" aria-label="Перевернуть доску" title="Перевернуть доску"><svg viewBox="0 0 24 24"><path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/></svg></button>
+  <button id="undo" class="icon" aria-label="Вернуть ход" title="Вернуть ход"><svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
+</div>
 <div id="controls">
   <select id="mode">
     <option value="0">Два игрока</option>
-    <option value="1">Бот: лёгкий</option>
-    <option value="2">Бот: средний</option>
-    <option value="3">Бот: сильный</option>
+    <option value="1">Бот 1 уровня</option>
+    <option value="2">Бот 2 уровня</option>
+    <option value="3">Бот 3 уровня</option>
   </select>
   <select id="side">
     <option value="w">Я играю белыми</option>
@@ -83,6 +109,18 @@
 </div>
 <button id="shot" hidden>Выстрел катапульты</button>
 <button id="restart">Новая игра</button>
+
+<div id="settings" hidden>
+  <div id="settingsBox">
+    <div id="settingsTitle">Настройки</div>
+    <div>Режим фона</div>
+    <div class="seg">
+      <button id="themeLight">Светлый</button>
+      <button id="themeDark">Тёмный</button>
+    </div>
+    <button id="settingsClose">Закрыть</button>
+  </div>
+</div>
 
 <div id="promo" hidden>
   <div id="promoBox">
@@ -94,10 +132,14 @@
 <script>
   const board = document.getElementById('board');
 
-  // буквы a-j и цифры 10-1 на рамке
+  // буквы a-j и цифры 10-1 на рамке (при перевороте идут наоборот)
+  let flipped = false;
   const labels = list => list.map(x => '<span>' + x + '</span>').join('');
-  document.querySelectorAll('.files').forEach(el => el.innerHTML = labels([...'abcdefghij']));
-  document.querySelectorAll('.ranks').forEach(el => el.innerHTML = labels([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]));
+  function drawLabels() {
+    const letters = [...'abcdefghij'], numbers = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+    document.querySelectorAll('.files').forEach(el => el.innerHTML = labels(flipped ? letters.reverse() : letters));
+    document.querySelectorAll('.ranks').forEach(el => el.innerHTML = labels(flipped ? numbers.reverse() : numbers));
+  }
 
   // остальные фигуры: f - заливка, l - контур
   function draw(box, width, f, l, inside) {
@@ -216,11 +258,11 @@
       '<circle cx="512" cy="346" r="49"/>' +
       '<path d="M303 265 L512 405 L721 265 L682 416 L512 565 L342 416 Z" stroke-linejoin="miter"/>')
   };
-
-  // крайние ряды слева направо (W - крылатая фигура, C - катапульта)
+    // крайние ряды слева направо (W - крылатая фигура, C - катапульта)
   const blackRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
   const whiteRow = ['R', 'W', 'N', 'B', 'Q', 'K', 'B', 'N', 'C', 'R'];
-    // ---------- игра ----------
+
+  // ---------- игра ----------
   // P - пешка, S - королевская пешка; w - белые, b - чёрные
   let field;      // что стоит на каждой клетке
   let turn;       // чей ход
@@ -233,6 +275,7 @@
   let humanColor = 'w';        // за кого играет человек
   let botThinking = false;
   let gameId = 0;
+  let history = [];            // позиции до каждого хода, для отмены
   const PROMO_ORDER = ['Q', 'R', 'B', 'N', 'W', 'C', 'P', 'S', 'T'];
 
   // перед королём - королевская пешка (S), перед ферзём - ферзевая (T)
@@ -257,6 +300,7 @@
     aim = false;
     pendingPromotion = null;
     botThinking = false;
+    history = [];
     gameId++;
     show();
   }
@@ -631,6 +675,7 @@
     const move = selected && legalMoves(selected.row, selected.col)
       .find(m => m.row === row && m.col === col && !!m.shot === aim);
     if (move) {
+      history.push(snapshot());
       makeMove(selected, move);
       selected = null;
       aim = false;
@@ -641,8 +686,9 @@
       selected = mine ? { row: row, col: col } : null;
     }
     show();
-        } 
-    // ---------- бот ----------
+  }
+
+  // ---------- бот ----------
   const VALUE = { P: 100, S: 130, T: 150, N: 320, B: 330, R: 500, W: 450, C: 420, Q: 900, K: 0 };
 
   function snapshot() {
@@ -664,8 +710,7 @@
     }
     return list;
   }
-
-  // оценка позиции глазами цвета color
+    // оценка позиции глазами цвета color
   function evaluate(color) {
     let score = 0;
     for (let r = 0; r < 10; r++) {
@@ -748,18 +793,42 @@
     botThinking = true;
     document.getElementById('turn').textContent = 'Бот думает...';
     const id = gameId;
+    const started = Date.now();
     setTimeout(() => {
       if (id !== gameId) return;
       const saved = snapshot();
       autoPromote = true;
       const pick = botChoose();
       restore(saved);
-      if (pick) makeMove(pick.from, pick.move);
       autoPromote = false;
-      botThinking = false;
-      selected = null;
-      show();
+      // боты 1 и 2 уровня не должны отвечать мгновенно
+      const minTime = [0, 1200, 1800, 0][mode] + Math.random() * 700;
+      const wait = Math.max(0, minTime - (Date.now() - started));
+      setTimeout(() => {
+        if (id !== gameId) return;
+        history.push(snapshot());
+        autoPromote = true;
+        if (pick) makeMove(pick.from, pick.move);
+        autoPromote = false;
+        botThinking = false;
+        selected = null;
+        show();
+      }, wait);
     }, 60);
+  }
+
+  // вернуть ход назад (против бота отменяются ход игрока и ответ бота)
+  function undoMove() {
+    if (botThinking) return;
+    const n = (mode !== 0 && turn === humanColor && !pendingPromotion) ? 2 : 1;
+    if (history.length < n) return;
+    const snap = history[history.length - n];
+    history.length -= n;
+    restore(snap);
+    selected = null;
+    aim = false;
+    pendingPromotion = null;
+    show();
   }
 
   // цвета фигур: обводка у всех одна
@@ -801,8 +870,10 @@
     const mate = check && !anyMove;
     const king = findKing(turn);
     board.innerHTML = '';
-    for (let row = 0; row < 10; row++) {
-      for (let col = 0; col < 10; col++) {
+    drawLabels();
+    for (let i = 0; i < 10; i++) {
+      for (let j = 0; j < 10; j++) {
+        const row = flipped ? 9 - i : i, col = flipped ? 9 - j : j;
         const cell = document.createElement('div');
         cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
         if (field[row][col]) cell.innerHTML = picture(field[row][col]);
@@ -822,6 +893,7 @@
     else if (!anyMove) text = 'Пат: ничья';
     else if (check) text += ' (шах!)';
     if (pendingPromotion) text = 'Выберите фигуру';
+    if (botThinking) text = 'Бот думает...';
     document.getElementById('turn').textContent = text;
 
     // окно выбора фигуры для дошедшей пешки (3 на 3)
@@ -847,6 +919,25 @@
   const shotButton = document.getElementById('shot');
   shotButton.onclick = () => { aim = !aim; show(); };
   document.getElementById('restart').onclick = newGame;
+  document.getElementById('flip').onclick = () => { flipped = !flipped; show(); };
+  document.getElementById('undo').onclick = undoMove;
+
+  // настройки: светлый или тёмный фон
+  const settings = document.getElementById('settings');
+  function setTheme(dark) {
+    document.body.classList.toggle('dark', dark);
+    document.getElementById('themeDark').classList.toggle('active', dark);
+    document.getElementById('themeLight').classList.toggle('active', !dark);
+    try { localStorage.setItem('chessDark', dark ? '1' : '0'); } catch (e) {}
+  }
+  document.getElementById('settingsBtn').onclick = () => { settings.hidden = false; };
+  document.getElementById('settingsClose').onclick = () => { settings.hidden = true; };
+  settings.onclick = e => { if (e.target === settings) settings.hidden = true; };
+  document.getElementById('themeLight').onclick = () => setTheme(false);
+  document.getElementById('themeDark').onclick = () => setTheme(true);
+  let savedDark = false;
+  try { savedDark = localStorage.getItem('chessDark') === '1'; } catch (e) {}
+  setTheme(savedDark);
   newGame();
 </script>
 
