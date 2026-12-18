@@ -32,10 +32,20 @@
   #settingsBtn { position: fixed; top: 8px; right: 8px; z-index: 5; }
   #settings { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; }
   #settings[hidden] { display: none; }
-  #settingsBox { background: var(--panel); color: var(--text); border-radius: 12px; padding: 18px; width: min(86vw, 360px); display: flex; flex-direction: column; gap: 14px; }
+  #settingsBox { max-height: 86vh; overflow-y: auto; box-sizing: border-box; background: var(--panel); color: var(--text); border-radius: 12px; padding: 18px; width: min(86vw, 360px); display: flex; flex-direction: column; gap: 14px; }
   #settingsTitle { font-size: 20px; font-weight: bold; }
+  #settingsBox h3 { margin: 0; font-size: 18px; }
+  #settingsBox h4 { margin: 0; font-size: 15px; font-weight: normal; opacity: 0.8; }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .swatches { display: flex; gap: 12px; }
+  button.swatch { padding: 0; border: 3px solid transparent; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  button.swatch.active { border-color: #e08a1e; }
+  .sq4 { display: grid; grid-template-columns: repeat(4, 16px); grid-template-rows: repeat(4, 16px); }
+  .pieceSw { width: 96px; height: 56px; background: #9a9a9a; display: flex; align-items: center; justify-content: center; gap: 2px; }
+  .pieceSw svg { width: 42px; height: 42px; }
+  .volRow { display: flex; align-items: center; gap: 12px; }
   .seg { display: flex; gap: 8px; }
-  .seg button { flex: 1; }
+  .seg button { flex: 1; padding-left: 6px; padding-right: 6px; }
   .seg button.active { outline: 3px solid #e08a1e; }
   #board {
     width: min(96vw - 44px, 72vh, 600px);
@@ -49,18 +59,24 @@
     display: grid;
     grid-template-columns: 22px auto 22px;
     grid-template-rows: 22px auto 22px;
-    background: #4a2e1b;
-    color: #f0d9b5;
+    background: var(--frame-bg);
+    color: var(--frame-text);
     font-size: 14px;
     font-weight: bold;
   }
+  #frame.nolabels { grid-template-columns: 6px auto 6px; grid-template-rows: 6px auto 6px; }
+  #frame.nolabels .files, #frame.nolabels .ranks { visibility: hidden; }
   .files { display: grid; grid-template-columns: repeat(10, 1fr); place-items: center; }
   .ranks { display: grid; grid-template-rows: repeat(10, 1fr); place-items: center; }
-  .white { background: #e8cfa6; }
-  .black { background: #8b5a36; }
+  body { --sq-light: #e8cfa6; --sq-dark: #8b5a36; --frame-bg: #4a2e1b; --frame-text: #f0d9b5; }
+  body.blueboard { --sq-light: #dbe9f6; --sq-dark: #5b8bb8; --frame-bg: #1f3a5a; --frame-text: #dbe9f6; }
+  body.bwboard { --sq-light: #f2f2f2; --sq-dark: #707070; --frame-bg: #1c1c1c; --frame-text: #eeeeee; }
+  .white { background: var(--sq-light); }
+  .black { background: var(--sq-dark); }
   #board div { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
   #board svg { width: 92%; height: 92%; }
   #board div { position: relative; }
+  #board div.last { background-image: linear-gradient(rgba(255, 225, 60, 0.55), rgba(255, 225, 60, 0.55)); }
   #board div.selected { background: #9bbf5c; }
   #board div.move::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: #6fa32e; }
   #board div.capture { box-shadow: inset 0 0 0 2px #e0393e; }
@@ -113,10 +129,38 @@
 <div id="settings" hidden>
   <div id="settingsBox">
     <div id="settingsTitle">Настройки</div>
-    <div>Режим фона</div>
-    <div class="seg">
-      <button id="themeLight">Светлый</button>
-      <button id="themeDark">Тёмный</button>
+    <div class="group">
+      <h3>Режим фона</h3>
+      <div class="seg">
+        <button id="themeLight">Светлый</button>
+        <button id="themeDark">Тёмный</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>Темы</h3>
+      <h4>Доска</h4>
+      <div class="swatches" id="boardSw"></div>
+      <h4>Фигуры</h4>
+      <div class="swatches" id="pieceSw"></div>
+    </div>
+    <div class="group">
+      <h3>Наименование</h3>
+      <div class="seg">
+        <button id="labelsYes">Да</button>
+        <button id="labelsNo">Нет</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>Звуки</h3>
+      <div class="volRow"><button id="soundBtn" class="icon" aria-label="Громкость"></button><span id="volText"></span></div>
+    </div>
+    <div class="group">
+      <h3>Стиль звуков</h3>
+      <div class="seg">
+        <button id="styleWood">Дерево</button>
+        <button id="styleGlass">Стекло</button>
+        <button id="styleRetro">Ретро</button>
+      </div>
     </div>
     <button id="settingsClose">Закрыть</button>
   </div>
@@ -136,6 +180,7 @@
   let flipped = false;
   const labels = list => list.map(x => '<span>' + x + '</span>').join('');
   function drawLabels() {
+    document.getElementById('frame').classList.toggle('nolabels', !labelsOn);
     const letters = [...'abcdefghij'], numbers = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
     document.querySelectorAll('.files').forEach(el => el.innerHTML = labels(flipped ? letters.reverse() : letters));
     document.querySelectorAll('.ranks').forEach(el => el.innerHTML = labels(flipped ? numbers.reverse() : numbers));
@@ -276,6 +321,12 @@
   let botThinking = false;
   let gameId = 0;
   let history = [];            // позиции до каждого хода, для отмены
+  let lastMove = null;         // последний ход: откуда и куда (подсвечивается)
+  let boardTheme = 'brown';    // brown или bw
+  let pieceTheme = 'classic';  // classic или mono
+  let labelsOn = true;         // буквы и цифры вокруг доски
+  let soundVol = 3;            // громкость: 0 - выключено, 1 - слабая, 2 - средняя, 3 - сильная
+  let soundStyle = 'wood';     // wood, glass или retro
   const PROMO_ORDER = ['Q', 'R', 'B', 'N', 'W', 'C', 'P', 'S', 'T'];
 
   // перед королём - королевская пешка (S), перед ферзём - ферзевая (T)
@@ -301,6 +352,7 @@
     pendingPromotion = null;
     botThinking = false;
     history = [];
+    lastMove = null;
     gameId++;
     show();
   }
@@ -435,8 +487,7 @@
       moves.push({ row: row, col: kingTo, rookFrom: rookCol, rookTo: rookTo });
     }
   }
-
-  // ходы пешки
+    // ходы пешки
   function pawnMoves(row, col) {
     const piece = field[row][col];
     const forward = piece.color === 'w' ? -1 : 1;
@@ -479,7 +530,8 @@
     }
     return moves;
   }
-    // клетки, которые фигура атакует (нужно для шаха)
+
+  // клетки, которые фигура атакует (нужно для шаха)
   function attacksFrom(row, col) {
     const piece = field[row][col];
     const squares = [];
@@ -626,6 +678,7 @@
     const piece = field[from.row][from.col];
     const forward = piece.color === 'w' ? -1 : 1;
     piece.moved = true;
+    lastMove = { from: { row: from.row, col: from.col }, to: { row: move.row, col: move.col } };
 
     if (move.shot) {
       field[move.row][move.col] = null;
@@ -648,9 +701,8 @@
       : null;
 
     if (move.col === from.col && (move.row - from.row) * forward < 0) piece.wentBack = true;
-    else if (!move.sideways) piece.wentForward = true;
-
-    field[move.row][move.col] = piece;
+    else if (!move.sideways) piece.wentForward = true; 
+      field[move.row][move.col] = piece;
     field[from.row][from.col] = null;
 
     // пешка дошла до края: игрок выбирает фигуру в окне, бот берёт ферзя
@@ -677,6 +729,7 @@
     if (move) {
       history.push(snapshot());
       makeMove(selected, move);
+      moveSound(move);
       selected = null;
       aim = false;
     } else {
@@ -692,10 +745,10 @@
   const VALUE = { P: 100, S: 130, T: 150, N: 320, B: 330, R: 500, W: 450, C: 420, Q: 900, K: 0 };
 
   function snapshot() {
-    return { field: field.map(row => row.map(p => p ? Object.assign({}, p) : null)), turn: turn, passing: passing };
+    return { field: field.map(row => row.map(p => p ? Object.assign({}, p) : null)), turn: turn, passing: passing, last: lastMove };
   }
   function restore(saved) {
-    field = saved.field; turn = saved.turn; passing = saved.passing;
+    field = saved.field; turn = saved.turn; passing = saved.passing; lastMove = saved.last || null;
   }
 
   function allMoves(color) {
@@ -710,7 +763,8 @@
     }
     return list;
   }
-    // оценка позиции глазами цвета color
+
+  // оценка позиции глазами цвета color
   function evaluate(color) {
     let score = 0;
     for (let r = 0; r < 10; r++) {
@@ -808,7 +862,7 @@
         if (id !== gameId) return;
         history.push(snapshot());
         autoPromote = true;
-        if (pick) makeMove(pick.from, pick.move);
+        if (pick) { makeMove(pick.from, pick.move); moveSound(pick.move); }
         autoPromote = false;
         botThinking = false;
         selected = null;
@@ -831,13 +885,24 @@
     show();
   }
 
-  // цвета фигур: обводка у всех одна
-  const LINE = '#111111';
-  const WHITE = { fill: '#f7f1e5', shade: '#e6dcc8', ball: '#4a403a', ballShade: '#3a322d' };
-  const BLACK = { fill: '#4a4a4a', shade: '#383838', ball: '#f7f1e5', ballShade: '#e6dcc8' };
+  // цвета фигур: classic - как раньше, mono - чёрно-белые
+  const PALETTES = {
+    classic: {
+      line: '#111111',
+      w: { fill: '#f7f1e5', shade: '#e6dcc8', ball: '#4a403a', ballShade: '#3a322d' },
+      b: { fill: '#4a4a4a', shade: '#383838', ball: '#f7f1e5', ballShade: '#e6dcc8' }
+    },
+    mono: {
+      line: '#000000',
+      w: { fill: '#ffffff', shade: '#d6d6d6', ball: '#222222', ballShade: '#111111' },
+      b: { fill: '#262626', shade: '#151515', ball: '#ffffff', ballShade: '#d6d6d6' }
+    }
+  };
 
   function picture(piece) {
-    const color = piece.color === 'w' ? WHITE : BLACK;
+    const pal = PALETTES[pieceTheme];
+    const color = piece.color === 'w' ? pal.w : pal.b;
+    const LINE = pal.line;
     if (piece.type === 'P') return pawn(color.fill, LINE, color.shade, false);
     if (piece.type === 'S') return pawn(color.fill, LINE, color.shade, true);
     if (piece.type === 'T') return pawn(color.fill, LINE, color.shade, false, true);
@@ -877,6 +942,8 @@
         const cell = document.createElement('div');
         cell.className = (row + col) % 2 === 0 ? 'white' : 'black';
         if (field[row][col]) cell.innerHTML = picture(field[row][col]);
+        if (lastMove && ((lastMove.from.row === row && lastMove.from.col === col) ||
+            (lastMove.to.row === row && lastMove.to.col === col))) cell.classList.add('last');
         if (selected && selected.row === row && selected.col === col) cell.classList.add('selected');
         if (check && king.row === row && king.col === col) {
           cell.classList.add('check');
@@ -889,14 +956,13 @@
       }
     }
     let text = turn === 'w' ? 'Ход белых' : 'Ход чёрных';
-    if (mate) text = 'Мат! Победили ' + (turn === 'w' ? 'чёрные' : 'белые');
+    if (mate) text = (turn === 'w' ? 'Чёрные' : 'Белые') + ' победили';
     else if (!anyMove) text = 'Пат: ничья';
     else if (check) text += ' (шах!)';
     if (pendingPromotion) text = 'Выберите фигуру';
     if (botThinking) text = 'Бот думает...';
     document.getElementById('turn').textContent = text;
-
-    // окно выбора фигуры для дошедшей пешки (3 на 3)
+        // окно выбора фигуры для дошедшей пешки (3 на 3)
     promo.hidden = !pendingPromotion;
     if (pendingPromotion) {
       const pp = field[pendingPromotion.row][pendingPromotion.col];
@@ -938,6 +1004,167 @@
   let savedDark = false;
   try { savedDark = localStorage.getItem('chessDark') === '1'; } catch (e) {}
   setTheme(savedDark);
+
+  // ---------- звуки ----------
+  let audioCtx = null;
+  function getAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    }
+    if (!audioCtx.master) { audioCtx.master = audioCtx.createGain(); audioCtx.master.connect(audioCtx.destination); }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  document.addEventListener('pointerdown', getAudio);
+  function tone(ctx, f1, f2, t0, dur, type, vol) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f1, t0);
+    o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(ctx.master);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  // короткий шум: стук фигуры о доску
+  function knock(ctx, t0, dur, vol, freq, kind) {
+    const n = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; f.type = kind || 'bandpass'; f.frequency.value = freq;
+    g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(ctx.master);
+    src.start(t0);
+  }
+  const VOLUME = [0, 0.25, 0.6, 1];
+  function playSound(kind) {
+    const ctx = getAudio();
+    if (!ctx || soundVol === 0) return;
+    ctx.master.gain.value = VOLUME[soundVol];
+    const t = ctx.currentTime + 0.01;
+    if (soundStyle === 'glass') {
+      // стекло: чистые звенящие тона
+      const ping = (f, d, v) => { tone(ctx, f, f * 0.99, t + d, 0.35, 'sine', v); tone(ctx, f * 2, f * 2, t + d, 0.15, 'sine', v * 0.25); };
+      if (kind === 'move') ping(1000, 0, 0.4);
+      if (kind === 'capture') { ping(700, 0, 0.45); ping(1050, 0.07, 0.4); }
+      if (kind === 'shot') tone(ctx, 300, 1400, t, 0.3, 'sine', 0.4);
+      if (kind === 'check') { ping(1000, 0, 0.4); ping(1320, 0.14, 0.35); ping(1320, 0.28, 0.35); }
+      if (kind === 'mate') [784, 659, 523, 392].forEach((f, i) => ping(f, i * 0.2, 0.4));
+      return;
+    }
+    if (soundStyle === 'retro') {
+      // ретро: игровые писки
+      if (kind === 'move') tone(ctx, 520, 360, t, 0.08, 'square', 0.18);
+      if (kind === 'capture') { tone(ctx, 330, 110, t, 0.16, 'sawtooth', 0.25); tone(ctx, 200, 80, t + 0.08, 0.14, 'square', 0.18); }
+      if (kind === 'shot') { tone(ctx, 900, 90, t, 0.35, 'sawtooth', 0.25); }
+      if (kind === 'check') { tone(ctx, 520, 360, t, 0.08, 'square', 0.18); tone(ctx, 880, 880, t + 0.12, 0.1, 'square', 0.15); tone(ctx, 880, 880, t + 0.26, 0.1, 'square', 0.15); }
+      if (kind === 'mate') [523, 392, 330, 262].forEach((f, i) => tone(ctx, f, f, t + i * 0.18, 0.16, 'square', 0.2));
+      return;
+    }
+    // дерево: стук фигуры о доску
+    if (kind === 'move' || kind === 'check') {
+      knock(ctx, t, 0.06, 0.9, 1600);
+      tone(ctx, 240, 110, t, 0.09, 'sine', 0.5);
+    }
+    if (kind === 'capture') {
+      knock(ctx, t, 0.09, 1.2, 1100);
+      knock(ctx, t + 0.07, 0.07, 0.8, 1500);
+      tone(ctx, 170, 60, t, 0.16, 'triangle', 0.7);
+    }
+    if (kind === 'shot') {
+      knock(ctx, t, 0.35, 0.9, 700, 'lowpass');
+      tone(ctx, 140, 40, t + 0.12, 0.25, 'sine', 0.8);
+      knock(ctx, t + 0.15, 0.1, 1.1, 1000);
+    }
+    if (kind === 'check') {
+      tone(ctx, 880, 880, t + 0.12, 0.14, 'square', 0.12);
+      tone(ctx, 660, 660, t + 0.26, 0.18, 'square', 0.12);
+    }
+    if (kind === 'mate') {
+      knock(ctx, t, 0.07, 0.9, 1400);
+      [523, 392, 330, 262].forEach((f, i) => tone(ctx, f, f * 0.98, t + 0.12 + i * 0.2, 0.3, 'triangle', 0.35));
+    }
+  }
+  // звук после хода: мат, шах, выстрел, взятие или обычный ход
+  function moveSound(move) {
+    if (soundVol === 0) return;
+    let any = false;
+    for (let r = 0; r < 10 && !any; r++) {
+      for (let c = 0; c < 10 && !any; c++) {
+        const p = field[r][c];
+        if (p && p.color === turn && legalMoves(r, c).length > 0) any = true;
+      }
+    }
+    const check = inCheck(turn);
+    playSound(check && !any ? 'mate' : check ? 'check' : move.shot ? 'shot' : move.capture ? 'capture' : 'move');
+  }
+
+  // ---------- темы, наименование, звук в настройках ----------
+  const SQ = { brown: ['#e8cfa6', '#8b5a36'], bw: ['#f2f2f2', '#707070'], blue: ['#dbe9f6', '#5b8bb8'] };
+  function save(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  function load(key, def) { try { const v = localStorage.getItem(key); return v === null ? def : v; } catch (e) { return def; } }
+
+  function sqSwatch(name) {
+    const b = document.createElement('button');
+    b.className = 'swatch'; b.dataset.v = name; b.setAttribute('aria-label', 'Доска');
+    let h = '<div class="sq4">';
+    for (let i = 0; i < 16; i++) h += '<div style="background:' + SQ[name][(Math.floor(i / 4) + i % 4) % 2] + '"></div>';
+    b.innerHTML = h + '</div>';
+    b.onclick = () => { boardTheme = name; save('chessBoard', name); applyThemes(); };
+    return b;
+  }
+  function pieceSwatch(name) {
+    const b = document.createElement('button');
+    b.className = 'swatch'; b.dataset.v = name; b.setAttribute('aria-label', 'Фигуры');
+    const pal = PALETTES[name];
+    b.innerHTML = '<div class="pieceSw">' + pieces.K(pal.w.fill, pal.line, pal.w, {}) + pieces.K(pal.b.fill, pal.line, pal.b, {}) + '</div>';
+    b.onclick = () => { pieceTheme = name; save('chessPieces', name); applyThemes(); show(); };
+    return b;
+  }
+  document.getElementById('boardSw').append(sqSwatch('brown'), sqSwatch('bw'), sqSwatch('blue'));
+  document.getElementById('pieceSw').append(pieceSwatch('classic'), pieceSwatch('mono'));
+
+  const SPK = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>';
+  const VOL_ICON = [
+    '<svg viewBox="0 0 24 24">' + SPK + '<line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+    '<svg viewBox="0 0 24 24">' + SPK + '<path d="M15 10a3 3 0 0 1 0 4"/></svg>',
+    '<svg viewBox="0 0 24 24">' + SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+    '<svg viewBox="0 0 24 24">' + SPK + '<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>'
+  ];
+  const VOL_TEXT = ['Без звука', 'Слабый', 'Средний', 'Сильный'];
+  function applyThemes() {
+    document.body.classList.toggle('bwboard', boardTheme === 'bw');
+    document.body.classList.toggle('blueboard', boardTheme === 'blue');
+    document.querySelectorAll('#boardSw .swatch').forEach(b => b.classList.toggle('active', b.dataset.v === boardTheme));
+    document.querySelectorAll('#pieceSw .swatch').forEach(b => b.classList.toggle('active', b.dataset.v === pieceTheme));
+    document.getElementById('labelsYes').classList.toggle('active', labelsOn);
+    document.getElementById('labelsNo').classList.toggle('active', !labelsOn);
+    document.getElementById('soundBtn').innerHTML = VOL_ICON[soundVol];
+    document.getElementById('volText').textContent = VOL_TEXT[soundVol];
+    document.getElementById('styleWood').classList.toggle('active', soundStyle === 'wood');
+    document.getElementById('styleGlass').classList.toggle('active', soundStyle === 'glass');
+    document.getElementById('styleRetro').classList.toggle('active', soundStyle === 'retro');
+  }
+  document.getElementById('labelsYes').onclick = () => { labelsOn = true; save('chessLabels', '1'); applyThemes(); drawLabels(); };
+  document.getElementById('labelsNo').onclick = () => { labelsOn = false; save('chessLabels', '0'); applyThemes(); drawLabels(); };
+  document.getElementById('soundBtn').onclick = () => {
+    soundVol = (soundVol + 1) % 4; save('chessVol', soundVol); applyThemes();
+    playSound('move');
+  };
+  [['styleWood', 'wood'], ['styleGlass', 'glass'], ['styleRetro', 'retro']].forEach(([id, name]) => {
+    document.getElementById(id).onclick = () => {
+      soundStyle = name; save('chessSoundStyle', name); applyThemes();
+      playSound('capture');
+    };
+  });
+  boardTheme = ['brown', 'bw', 'blue'].includes(load('chessBoard', 'brown')) ? load('chessBoard', 'brown') : 'brown';
+  pieceTheme = load('chessPieces', 'classic') === 'mono' ? 'mono' : 'classic';
+  labelsOn = load('chessLabels', '1') !== '0';
+  soundVol = Math.min(3, Math.max(0, parseInt(load('chessVol', '3'), 10) || 0));
+  soundStyle = ['wood', 'glass', 'retro'].includes(load('chessSoundStyle', 'wood')) ? load('chessSoundStyle', 'wood') : 'wood';
+  applyThemes();
   newGame();
 </script>
 
